@@ -1,13 +1,21 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
+  clearActivityCache,
+  countFromSearch,
+  countFromSearchHtml,
+  countsAreMonotonic,
+  loadActivity,
+  publicPullRequestQuery,
+} from "../src/activity";
+import {
   clearContributionCache,
   contributionAllowlist,
   loadContributions,
   statusFromPull,
   statusFromPullHtml,
 } from "../src/contributions";
-import { renderCard, renderContributionsCard, renderPage } from "../src/render";
+import { renderActivityCard, renderCard, renderContributionsCard, renderPage } from "../src/render";
 
 const facts = ["Motoaki", "motoakidev", "Japan", "https://github.com/motoakidev"];
 
@@ -239,8 +247,228 @@ describe("contribution status", () => {
   });
 });
 
+describe("GET /activity.svg", () => {
+  async function seedCounts() {
+    await clearActivityCache();
+    await loadActivity(async (input) => {
+      const url = String(input);
+      if (url.includes("created%3A%3E%3D") || url.includes("created:>=")) {
+        if (url.includes("api.github.com")) {
+          return Response.json({ total_count: 4, incomplete_results: false });
+        }
+      }
+      return Response.json({ total_count: 4, incomplete_results: false });
+    });
+  }
+
+  it("serves public pull request counts as a publicly cacheable SVG card", async () => {
+    await seedCounts();
+    const { response, body } = await get("/activity.svg");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("image/svg+xml");
+    expect(response.headers.get("Cache-Control")).toContain("public");
+    expect(maxAge(response)).toBeGreaterThan(0);
+    expect(body).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    expect(svgText(body)).toContain("Public pull requests");
+    expect(svgText(body)).toContain("Past 24 hours");
+    expect(svgText(body)).toContain("Past 7 days");
+    expect(svgText(body)).toContain("Past 30 days");
+    expect(svgText(body)).toContain("Created by @motoakidev in public repositories, including his own");
+    expect(svgText(body)).toContain("4");
+    expect(body).not.toContain("repository_url");
+    expect(svgText(body)).toContain("including his own");
+  });
+
+  it("renders a light activity card that differs from the dark one", async () => {
+    await seedCounts();
+    const dark = await get("/activity.svg?theme=dark");
+    const light = await get("/activity.svg?theme=light");
+
+    expect(light.response.status).toBe(200);
+    expect(light.body).not.toBe(dark.body);
+    expect(svgText(light.body)).toContain("Public pull requests");
+  });
+
+  it.each(["/activity.svg", "/activity.svg?theme=", "/activity.svg?theme=sepia"])(
+    "falls back to the dark activity card for %s",
+    async (path) => {
+      await seedCounts();
+      const dark = await get("/activity.svg?theme=dark");
+
+      expect((await get(path)).body).toBe(dark.body);
+    },
+  );
+});
+
+describe("public pull request counts", () => {
+  it("always searches public pull requests authored by motoakidev", () => {
+    expect(publicPullRequestQuery("2026-12-01T00:00:00Z")).toBe(
+      "is:pr author:motoakidev is:public created:>=2026-12-01T00:00:00Z",
+    );
+  });
+
+  it("reads total_count and rejects incomplete search results", () => {
+    expect(countFromSearch({ total_count: 11, incomplete_results: false })).toBe(11);
+    expect(() => countFromSearch({ total_count: 11, incomplete_results: true })).toThrow(
+      /incomplete/,
+    );
+  });
+
+  it("reads the result count from public search HTML", () => {
+    expect(countFromSearchHtml('{"result_count":11}')).toBe(11);
+    expect(countFromSearchHtml("<span>1,024 results</span>")).toBe(1024);
+    expect(() => countFromSearchHtml("<html>no count</html>")).toThrow(/no result count/);
+  });
+
+  it("rejects windows that are not nested", () => {
+    expect(countsAreMonotonic({ pastDay: 10, pastWeek: 10, pastMonth: 11 })).toBe(true);
+    expect(countsAreMonotonic({ pastDay: 11, pastWeek: 10, pastMonth: 11 })).toBe(false);
+  });
+
+  it("loads the three windows from the Search API and reuses the cache", async () => {
+    await clearActivityCache();
+    const queries: string[] = [];
+    const fetcher: typeof fetch = async (input) => {
+      const url = new URL(String(input));
+      queries.push(url.searchParams.get("q") ?? "");
+      return Response.json({ total_count: queries.length, incomplete_results: false });
+    };
+
+    const first = await loadActivity(fetcher, caches.default, Date.parse("2026-12-31T08:00:00Z"));
+    const second = await loadActivity(fetcher, caches.default, Date.parse("2026-12-31T08:00:00Z"));
+
+    expect(first.counts).toEqual({ pastDay: 1, pastWeek: 2, pastMonth: 3 });
+    expect(second).toEqual(first);
+    expect(queries).toHaveLength(3);
+    expect(queries.every((query) => query.includes("is:public"))).toBe(true);
+    expect(queries.every((query) => query.includes("author:motoakidev"))).toBe(true);
+  });
+
+  it("falls back to public search HTML when the API is rate limited", async () => {
+    await clearActivityCache();
+    const fetcher: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://api.github.com/")) {
+        return new Response("API rate limit exceeded", {
+          status: 403,
+          statusText: "Forbidden",
+          headers: { "x-ratelimit-remaining": "0" },
+        });
+      }
+      return new Response('<script type="application/json">{"result_count":7}</script>');
+    };
+
+    const snapshot = await loadActivity(fetcher);
+    expect(snapshot.counts).toEqual({ pastDay: 7, pastWeek: 7, pastMonth: 7 });
+    expect(snapshot.unavailable).toBe(false);
+    expect(snapshot.stale).toBe(false);
+  });
+
+  it("does not mix Search API counts with HTML counts in one refresh", async () => {
+    await clearActivityCache();
+    const sources: string[] = [];
+    const fetcher: typeof fetch = async (input) => {
+      const url = String(input);
+      sources.push(url.startsWith("https://api.github.com/") ? "api" : "html");
+      if (url.startsWith("https://api.github.com/")) {
+        return new Response("rate limited", { status: 403 });
+      }
+      return new Response('{"result_count":5}');
+    };
+
+    const snapshot = await loadActivity(fetcher);
+    expect(snapshot.counts).toEqual({ pastDay: 5, pastWeek: 5, pastMonth: 5 });
+    expect(sources.filter((source) => source === "api")).toHaveLength(3);
+    expect(sources.filter((source) => source === "html")).toHaveLength(3);
+  });
+
+  it("does not send the GitHub token to the public HTML search fallback", async () => {
+    await clearActivityCache();
+    const htmlAuthorizations: Array<string | null> = [];
+    const fetcher: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.startsWith("https://api.github.com/")) {
+        return new Response("rate limited", { status: 403 });
+      }
+      htmlAuthorizations.push(new Headers(init?.headers).get("Authorization"));
+      return new Response('{"result_count":3}');
+    };
+
+    await loadActivity(fetcher, caches.default, Date.now(), "test-token");
+    expect(htmlAuthorizations).toEqual([null, null, null]);
+  });
+
+  it("labels cached counts as stale when a refresh fails", async () => {
+    await clearActivityCache();
+    const startedAt = Date.parse("2026-12-31T08:00:00Z");
+    const fetcher: typeof fetch = async () =>
+      Response.json({ total_count: 9, incomplete_results: false });
+
+    await loadActivity(fetcher, caches.default, startedAt);
+    const stale = await loadActivity(
+      async () => {
+        throw new Error("network down");
+      },
+      caches.default,
+      startedAt + 60 * 60 * 1000 + 1,
+    );
+
+    expect(stale.stale).toBe(true);
+    expect(stale.counts).toEqual({ pastDay: 9, pastWeek: 9, pastMonth: 9 });
+    expect(svgText(renderActivityCard(stale, "light"))).toContain("Showing cached counts");
+    expect(svgText(renderActivityCard(stale, "light"))).not.toContain("Updated hourly");
+  });
+
+  it("does not keep a partial refresh when one window fails", async () => {
+    await clearActivityCache();
+    let apiCalls = 0;
+    const fetcher: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://api.github.com/")) {
+        apiCalls += 1;
+        if (apiCalls === 1) {
+          return Response.json({ total_count: 2, incomplete_results: false });
+        }
+        return new Response("rate limited", { status: 403 });
+      }
+      throw new Error("html down");
+    };
+
+    const snapshot = await loadActivity(fetcher);
+    expect(snapshot.unavailable).toBe(true);
+    expect(snapshot.counts).toBeUndefined();
+  });
+
+  it("shows an em dash instead of zero when GitHub cannot be reached", async () => {
+    await clearActivityCache();
+    const snapshot = await loadActivity(async () => {
+      throw new Error("network down");
+    });
+
+    expect(snapshot.unavailable).toBe(true);
+    expect(snapshot.counts).toBeUndefined();
+    const svg = renderActivityCard(snapshot, "light");
+    expect(svgText(svg)).toContain("—");
+    expect(svgText(svg)).toContain("Counts unavailable");
+    expect(svgText(svg)).not.toMatch(/(^|\n)0(\n|$)/);
+  });
+
+  it("sends the optional GitHub token on Search API requests", async () => {
+    await clearActivityCache();
+    const authorizations: string[] = [];
+    const fetcher: typeof fetch = async (_input, init) => {
+      authorizations.push(new Headers(init?.headers).get("Authorization") ?? "");
+      return Response.json({ total_count: 2, incomplete_results: false });
+    };
+
+    await loadActivity(fetcher, caches.default, Date.now(), "test-token");
+    expect(authorizations).toEqual(["Bearer test-token", "Bearer test-token", "Bearer test-token"]);
+  });
+});
+
 describe("any other path", () => {
-  it.each(["/card", "/card.svg/", "/contributions.svg/", "/index.html", "/favicon.ico"])(
+  it.each(["/card", "/card.svg/", "/contributions.svg/", "/activity.svg/", "/index.html", "/favicon.ico"])(
     "returns 404 for %s",
     async (path) => {
       expect((await get(path)).response.status).toBe(404);
@@ -249,7 +477,7 @@ describe("any other path", () => {
 });
 
 describe("HTTP methods", () => {
-  it.each(["/", "/card.svg", "/contributions.svg"])("returns an empty body for HEAD %s", async (path) => {
+  it.each(["/", "/card.svg", "/contributions.svg", "/activity.svg"])("returns an empty body for HEAD %s", async (path) => {
     const response = await exports.default.fetch(`https://profile.example${path}`, {
       method: "HEAD",
       headers: { "CF-Connecting-IP": "203.0.113.10" },
@@ -258,7 +486,7 @@ describe("HTTP methods", () => {
     expect(await response.text()).toBe("");
   });
 
-  it.each(["/", "/card.svg", "/contributions.svg"])("returns 405 for POST %s", async (path) => {
+  it.each(["/", "/card.svg", "/contributions.svg", "/activity.svg"])("returns 405 for POST %s", async (path) => {
     const response = await exports.default.fetch(`https://profile.example${path}`, {
       method: "POST",
       headers: { "CF-Connecting-IP": "203.0.113.10" },
@@ -309,6 +537,18 @@ describe("escaping", () => {
             status: "OPEN",
           },
         ],
+        "light",
+      ),
+    ],
+    [
+      "light activity card",
+      renderActivityCard(
+        {
+          counts: { pastDay: 1, pastWeek: 2, pastMonth: 3 },
+          fetchedAt: 0,
+          unavailable: false,
+          stale: false,
+        },
         "light",
       ),
     ],
