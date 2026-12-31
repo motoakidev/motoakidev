@@ -18,7 +18,7 @@ Both routes render the `profile` object in `src/profile.ts`. Edit that object to
 
 The Worker configuration lives in `cloudflare.config.ts`. `cf build` and `cf deploy` still run the Wrangler bundler, so `wrangler` stays a development dependency.
 
-The public routes use the Workers Rate Limiting binding `PROFILE_RATE_LIMITER`. The limit is 60 requests per client IP per 60 seconds, counted across Cloudflare locations. A limited request returns 429 and `Retry-After: 60`. The binding is declared in `cloudflare.config.ts`. It does not need a separate dashboard resource.
+The public routes use the Workers Rate Limiting binding `PROFILE_RATE_LIMITER`. The limit is 60 requests per client IP per 60 seconds, counted separately in each Cloudflare location. A limited request returns 429 and `Retry-After: 60`. The binding is declared in `cloudflare.config.ts`. It does not need a separate dashboard resource.
 
 ## Run locally
 
