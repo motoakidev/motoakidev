@@ -3,12 +3,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "cf dev",
     "test": "vitest run",
-    "typecheck": "wrangler types && tsc"
+    "typecheck": "cf workers types && tsc",
+    "deploy": "cf deploy",
+    "build": "cf build",
+    "preview": "cf previews deploy",
+    "cf-typegen": "cf workers types"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",
+    "cf": "^1.4.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.177.0"

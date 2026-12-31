@@ -15,6 +15,8 @@ This Worker is phase 1 of moving the profile README off third-party stat widgets
 
 Both routes render the `profile` object in `src/profile.ts`. Edit that object to change what the page and the card show.
 
+The Worker configuration lives in `cloudflare.config.ts`. `cf build` and `cf deploy` still run the Wrangler bundler, so `wrangler` stays a development dependency.
+
 ## Run locally
 
 You need Node.js 22.19 or later.
@@ -25,7 +27,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:8787/> and <http://localhost:8787/card.svg?theme=light>.
+Open the local URL that `cf dev` prints.
 
 ## Test
 
@@ -34,15 +36,16 @@ npm test
 npm run typecheck
 ```
 
-`npm test` runs the tests in the Workers runtime through `@cloudflare/vitest-plugin`. `npm run typecheck` runs `wrangler types` first. That command writes `worker-configuration.d.ts`, which Git ignores.
+`npm test` runs the tests in the Workers runtime through `@cloudflare/vitest-plugin`. `npm run typecheck` runs `cf workers types` first. That command writes `.cloudflare/types`, which Git ignores.
 
 ## Workers Builds
 
 This Worker is the deploy target for Cloudflare Workers Builds. Connect the GitHub repository `motoakidev/motoakidev` from the Cloudflare dashboard. After that, a push deploys automatically.
 
-Set the Workers Builds root directory to `worker`. The dashboard Worker name must be `motoakidev-profile`, matching `wrangler.jsonc`.
+Cloudflare treats the project as a `cf` project when `cloudflare.config.ts` is present, `package.json` lists `cf`, and there is no Wrangler configuration file. Set the Workers Builds root directory to `worker` so those files are the ones Builds reads. Name the Worker `motoakidev-profile` on the setup page.
 
-The Git connection needs these two commands:
+The Git connection needs these commands:
 
-- Deploy command: `npx wrangler deploy`
-- Preview command: `npx wrangler preview`
+- Build command: `npx cf build`
+- Deploy command: `npx cf deploy --prebuilt`
+- Preview command: `npx cf previews deploy`
