@@ -6,11 +6,11 @@
   </picture>
 </p>
 
-Motoakiです。Rails と Go を使った開発をしています。AWS と GKE、Terraform による構成、CI/CD と静的解析、最小権限の IAM も扱います。スマートコントラクトについては、Slither や Mythril などの監査ツールを使った確認ができます。
+I'm Motoaki. I work with Rails and Go. I also work with AWS and GKE, Terraform, CI/CD and static analysis, and least-privilege IAM. For smart contracts, I can review them with audit tools such as Slither and Mythril.
 
-強みは、新しい領域に早く追いつくこと、調べて理解すること、分野をまたいで設計することです。実装、インフラ、権限設計、コントラクトの静的解析について相談できます。
+My strengths are catching up quickly in new areas, researching to understand things, and designing across domains. You can ask me about implementation, infrastructure, permission design, and static analysis of contracts.
 
-連絡は GitHub、または X（[@UfUjq](https://x.com/UfUjq)）へお願いします。
+You can reach me on GitHub or on X ([@UfUjq](https://x.com/UfUjq)).
 
 <p align="left">
   <img height="20" src="https://komarev.com/ghpvc/?username=motoakidev" />
