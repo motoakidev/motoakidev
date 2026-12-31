@@ -13,7 +13,6 @@ export default defineConfig({
 					limit: 60,
 					period: 60,
 				},
-				scope: "global",
 			}),
 		},
 		observability: {
