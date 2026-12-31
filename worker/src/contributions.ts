@@ -34,6 +34,10 @@ const githubHeaders = {
   "User-Agent": "motoakidev-profile",
   "X-GitHub-Api-Version": "2022-11-28",
 };
+const githubHtmlHeaders = {
+  Accept: "text/html",
+  "User-Agent": "motoakidev-profile",
+};
 
 export const contributionAllowlist: ContributionAllowlistItem[] = [
   {
@@ -75,6 +79,25 @@ export function statusFromPull(pull: GitHubPull): ContributionStatus {
   if (pull.state === "open") return "OPEN";
   if (pull.state === "closed") return "CLOSED";
   return "UNKNOWN";
+}
+
+export function statusFromPullHtml(html: string): ContributionStatus {
+  const dataStatus = /data-status="(pullOpened|pullMerged|pullClosed)"/.exec(html)?.[1];
+  if (dataStatus === "pullOpened") return "OPEN";
+  if (dataStatus === "pullMerged") return "MERGED";
+  if (dataStatus === "pullClosed") return "CLOSED";
+
+  const state = /"state"\s*:\s*"(OPEN|CLOSED|MERGED)"/.exec(html)?.[1];
+  if (state === "OPEN" || state === "CLOSED" || state === "MERGED") return state;
+  return "UNKNOWN";
+}
+
+function githubApiHeaders(token?: string): HeadersInit {
+  if (!token) return githubHeaders;
+  return {
+    ...githubHeaders,
+    Authorization: `Bearer ${token}`,
+  };
 }
 
 function isEntryFresh(entry: CachedEntry | undefined, now: number): boolean {
@@ -129,10 +152,22 @@ async function writeCache(cache: Cache, payload: CachedStatuses): Promise<void> 
 }
 
 async function readFailureBody(response: Response): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
   try {
-    return (await response.text()).slice(0, 500);
+    while (text.length < 500) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return text.slice(0, 500);
   } catch {
-    return "";
+    return text.slice(0, 500);
+  } finally {
+    await reader.cancel();
   }
 }
 
@@ -154,15 +189,16 @@ function logGitHubFailure(
   });
 }
 
-async function fetchStatus(
+async function fetchStatusFromApi(
   item: ContributionAllowlistItem,
   fetcher: typeof fetch,
+  token?: string,
 ): Promise<ContributionStatus> {
   const url = `https://api.github.com/repos/${item.owner}/${item.repo}/pulls/${item.number}`;
   let response: Response;
   try {
     response = await fetcher(url, {
-      headers: githubHeaders,
+      headers: githubApiHeaders(token),
     });
   } catch (error) {
     logGitHubFailure(item, {
@@ -185,11 +221,56 @@ async function fetchStatus(
   return statusFromPull(pull);
 }
 
+async function fetchStatusFromHtml(
+  item: ContributionAllowlistItem,
+  fetcher: typeof fetch,
+): Promise<ContributionStatus> {
+  const url = `https://github.com/${item.owner}/${item.repo}/pull/${item.number}`;
+  let response: Response;
+  try {
+    response = await fetcher(url, {
+      headers: githubHtmlHeaders,
+    });
+  } catch (error) {
+    logGitHubFailure(item, {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
+  if (!response.ok) {
+    const body = await readFailureBody(response);
+    logGitHubFailure(item, {
+      status: response.status,
+      statusText: response.statusText,
+      body,
+    });
+    throw new Error(`GitHub HTML returned ${response.status} for ${contributionKey(item)}`);
+  }
+  const status = statusFromPullHtml(await response.text());
+  if (status === "UNKNOWN") {
+    throw new Error(`GitHub HTML had no pull request state for ${contributionKey(item)}`);
+  }
+  return status;
+}
+
+async function fetchStatus(
+  item: ContributionAllowlistItem,
+  fetcher: typeof fetch,
+  token?: string,
+): Promise<ContributionStatus> {
+  try {
+    return await fetchStatusFromApi(item, fetcher, token);
+  } catch {
+    return await fetchStatusFromHtml(item, fetcher);
+  }
+}
+
 export async function loadContributions(
   fetcher: typeof fetch = fetch,
   cache: Cache = caches.default,
   allowlist: ContributionAllowlistItem[] = contributionAllowlist,
   now: number = Date.now(),
+  token?: string,
 ): Promise<ContributionCardItem[]> {
   const cached = await readCache(cache);
   const entries: Record<string, CachedEntry> = { ...(cached?.entries ?? {}) };
@@ -205,7 +286,7 @@ export async function loadContributions(
     staleItems.map(async (item) => {
       const key = contributionKey(item);
       try {
-        entries[key] = { status: await fetchStatus(item, fetcher), fetchedAt: now };
+        entries[key] = { status: await fetchStatus(item, fetcher, token), fetchedAt: now };
         fetchedAny = true;
       } catch {
         if (!entries[key]) {
