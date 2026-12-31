@@ -24,6 +24,7 @@ interface SearchResponse {
 const author = "motoakidev";
 const freshTtlMs = 60 * 60 * 1000;
 const staleTtlSeconds = 7 * 24 * 60 * 60;
+const staleTtlMs = staleTtlSeconds * 1000;
 const cacheKey = "https://activity.cache/public-pr-counts-v1";
 const maxHtmlBytes = 512 * 1024;
 const githubApiHeaders = {
@@ -101,13 +102,20 @@ function isFresh(cached: CachedActivity | undefined, now: number): boolean {
   return cached !== undefined && now - cached.fetchedAt < freshTtlMs;
 }
 
-async function readCache(cache: Cache): Promise<CachedActivity | undefined> {
-  if (memoryCache) return memoryCache;
+function isWithinStaleWindow(cached: CachedActivity | undefined, now: number): boolean {
+  return cached !== undefined && now - cached.fetchedAt < staleTtlMs;
+}
+
+async function readCache(cache: Cache, now: number): Promise<CachedActivity | undefined> {
+  if (memoryCache) {
+    if (isWithinStaleWindow(memoryCache, now)) return memoryCache;
+    memoryCache = undefined;
+  }
   try {
     const hit = await cache.match(cacheKey);
     if (!hit) return undefined;
     const parsed: unknown = await hit.json();
-    if (!isCachedActivity(parsed)) return undefined;
+    if (!isCachedActivity(parsed) || !isWithinStaleWindow(parsed, now)) return undefined;
     memoryCache = parsed;
     return parsed;
   } catch {
@@ -312,7 +320,7 @@ async function refreshActivity(
   now: number,
   token?: string,
 ): Promise<ActivitySnapshot> {
-  const cached = await readCache(cache);
+  const cached = await readCache(cache, now);
   if (isFresh(cached, now)) {
     return snapshotFromCache(cached, false, false);
   }

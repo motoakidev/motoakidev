@@ -420,6 +420,27 @@ describe("public pull request counts", () => {
     expect(svgText(renderActivityCard(stale, "light"))).not.toContain("Updated hourly");
   });
 
+  it("stops serving in-memory counts after the seven-day stale window", async () => {
+    await clearActivityCache();
+    const startedAt = Date.parse("2026-12-31T08:00:00Z");
+    await loadActivity(
+      async () => Response.json({ total_count: 4, incomplete_results: false }),
+      caches.default,
+      startedAt,
+    );
+
+    const expired = await loadActivity(
+      async () => {
+        throw new Error("network down");
+      },
+      caches.default,
+      startedAt + 7 * 24 * 60 * 60 * 1000 + 1,
+    );
+
+    expect(expired.unavailable).toBe(true);
+    expect(expired.counts).toBeUndefined();
+  });
+
   it("does not keep a partial refresh when one window fails", async () => {
     await clearActivityCache();
     let apiCalls = 0;
