@@ -2,7 +2,7 @@
 
 A Cloudflare Worker that serves the public GitHub profile of `motoakidev` as an HTML page and an SVG card.
 
-This Worker is phase 1 of moving the profile README off third-party stat widgets. The Worker is not deployed, and the profile `README.md` does not reference it yet.
+This Worker is phase 1 of moving the profile README off third-party stat widgets. The profile `README.md` shows the card from `https://motoakidev-profile.ms-voyage.workers.dev/card.svg`. The third-party stat widgets are still in that README.
 
 ## Routes
 
