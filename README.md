@@ -6,11 +6,35 @@
   </picture>
 </p>
 
-I'm Motoaki. I work with Rails and Go. I also work with AWS and GKE, Terraform, CI/CD and static analysis, and least-privilege IAM. For smart contracts, I can review them with audit tools such as Slither and Mythril.
+I'm Motoaki. I catch up quickly in new areas, research to understand things, and design across domains.
 
-My strengths are catching up quickly in new areas, researching to understand things, and designing across domains. You can ask me about implementation, infrastructure, permission design, and static analysis of contracts.
+### Tech stack
 
-You can reach me on GitHub or on X ([@UfUjq](https://x.com/UfUjq)).
+**Languages / Frameworks**
+- Rails
+- Go
+
+**Cloud / Infra**
+- AWS
+- GKE
+- Terraform
+
+**DevOps / Security**
+- CI/CD
+- Static analysis
+- Least-privilege IAM
+
+**Smart contracts**
+- Slither
+- Mythril
+
+### Ask me about
+
+Implementation, infrastructure, permission design, and static analysis of contracts.
+
+### Contact
+
+GitHub, or X ([@UfUjq](https://x.com/UfUjq)).
 
 <p align="left">
   <img height="20" src="https://komarev.com/ghpvc/?username=motoakidev" />
