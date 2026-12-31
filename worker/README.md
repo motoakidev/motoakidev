@@ -17,7 +17,15 @@ The profile `README.md` shows both cards from `https://motoakidev-profile.ms-voy
 
 The introduction page and `/card.svg` render the `profile` object in `src/profile.ts`. Edit that object to change what the page and the introduction card show.
 
-`/contributions.svg` shows only the pull requests listed in `contributionAllowlist`. The Worker asks the GitHub API for each pull request's current state and maps it to `OPEN`, `MERGED`, or `CLOSED`. The summaries on the card are the strings in the allowlist. Successful status lookups are cached for one hour. If GitHub is unavailable, the card still renders: it uses a cached status when one exists, otherwise `UNKNOWN`.
+`/contributions.svg` shows only the pull requests listed in `contributionAllowlist`. The Worker asks the GitHub API for each pull request's current state and maps it to `OPEN`, `MERGED`, or `CLOSED`. If the API returns an error, including the unauthenticated rate limit on shared Cloudflare IPs, the Worker reads the same state from the public pull request page. The summaries on the card are the strings in the allowlist. Successful status lookups are cached for one hour. If both lookups fail, the card still renders: it uses a cached status when one exists, otherwise `UNKNOWN`. Failed GitHub responses are written to Workers Logs with the status code and response body.
+
+An optional Worker secret named `GITHUB_TOKEN` raises the API rate limit. The card still works without it. To set the secret:
+
+1. Create a GitHub personal access token that can read public repositories. A classic token with no scopes is enough for these public pull requests.
+2. In the Cloudflare dashboard, open Worker `motoakidev-profile`, then Settings, then Variables and Secrets. Add a secret named `GITHUB_TOKEN`.
+3. Previews do not inherit production secrets. Add the same secret to Previews Base, or to the individual Preview, if the Preview should use the token.
+
+Do not put the token in `cloudflare.config.ts` or in git.
 
 The Worker configuration lives in `cloudflare.config.ts`. `cf build` and `cf deploy` still run the Wrangler bundler, so `wrangler` stays a development dependency.
 

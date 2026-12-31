@@ -5,6 +5,7 @@ import {
   contributionAllowlist,
   loadContributions,
   statusFromPull,
+  statusFromPullHtml,
 } from "../src/contributions";
 import { renderCard, renderContributionsCard, renderPage } from "../src/render";
 
@@ -115,6 +116,13 @@ describe("contribution status", () => {
     expect(statusFromPull({ state: "closed", merged: false })).toBe("CLOSED");
   });
 
+  it("maps GitHub pull request HTML markers to OPEN, MERGED, and CLOSED", () => {
+    expect(statusFromPullHtml('<div data-status="pullOpened"></div>')).toBe("OPEN");
+    expect(statusFromPullHtml('<div data-status="pullMerged"></div>')).toBe("MERGED");
+    expect(statusFromPullHtml('<div data-status="pullClosed"></div>')).toBe("CLOSED");
+    expect(statusFromPullHtml('{"state":"MERGED"}')).toBe("MERGED");
+  });
+
   it("keeps the card items when GitHub requests fail", async () => {
     await clearContributionCache();
     const items = await loadContributions(async () => {
@@ -182,6 +190,52 @@ describe("contribution status", () => {
     );
     expect(retried.find((item) => item.number === 48404)?.status).toBe("OPEN");
     expect(renovateCalls).toBe(3);
+  });
+
+  it("falls back to the public pull request page when the API is rate limited", async () => {
+    await clearContributionCache();
+    const fetcher: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://api.github.com/")) {
+        return new Response(
+          JSON.stringify({
+            message:
+              "API rate limit exceeded for 104.22.16.97. (But here's the good news: Authenticated requests get a higher rate limit.)",
+          }),
+          {
+            status: 403,
+            statusText: "Forbidden",
+            headers: { "x-ratelimit-remaining": "0" },
+          },
+        );
+      }
+      if (url.includes("/pull/48404")) {
+        return new Response('<div data-status="pullOpened"></div>');
+      }
+      return new Response('<div data-status="pullMerged"></div>');
+    };
+
+    const items = await loadContributions(fetcher);
+    expect(items.find((item) => item.number === 48404)?.status).toBe("OPEN");
+    expect(items.filter((item) => item.number !== 48404).every((item) => item.status === "MERGED")).toBe(
+      true,
+    );
+  });
+
+  it("sends the optional GitHub token on API requests", async () => {
+    await clearContributionCache();
+    const authorizations: string[] = [];
+    const fetcher: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.startsWith("https://api.github.com/")) {
+        authorizations.push(new Headers(init?.headers).get("Authorization") ?? "");
+        return Response.json({ state: "closed", merged: true });
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    };
+
+    await loadContributions(fetcher, caches.default, contributionAllowlist, Date.now(), "test-token");
+    expect(authorizations).toEqual(Array(contributionAllowlist.length).fill("Bearer test-token"));
   });
 });
 

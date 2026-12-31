@@ -1,8 +1,13 @@
-import { loadContributions } from "./contributions";
+import { contributionAllowlist, loadContributions } from "./contributions";
 import { profile } from "./profile";
 import { renderCard, renderContributionsCard, renderPage } from "./render";
 
 const cacheControl = "public, max-age=3600";
+
+function githubToken(env: Env): string | undefined {
+  const token = (env as Env & { GITHUB_TOKEN?: string }).GITHUB_TOKEN;
+  return typeof token === "string" && token.length > 0 ? token : undefined;
+}
 
 function allowGetOrHead(request: Request): Response | undefined {
   if (request.method === "GET" || request.method === "HEAD") return undefined;
@@ -68,7 +73,13 @@ export default {
         const rejected = allowGetOrHead(request);
         if (rejected) return rejected;
         const theme = url.searchParams.get("theme") === "light" ? "light" : "dark";
-        const items = await loadContributions();
+        const items = await loadContributions(
+          fetch,
+          caches.default,
+          contributionAllowlist,
+          Date.now(),
+          githubToken(env),
+        );
         return respond(request, renderContributionsCard(items, theme), {
           "Content-Type": "image/svg+xml",
           "Cache-Control": cacheControl,
