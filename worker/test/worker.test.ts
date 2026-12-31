@@ -4,8 +4,10 @@ import { renderCard, renderPage } from "../src/render";
 
 const facts = ["Motoaki", "motoakidev", "Japan", "https://github.com/motoakidev"];
 
-async function get(path: string) {
-  const response = await exports.default.fetch(`https://profile.example${path}`);
+async function get(path: string, ip = "203.0.113.10") {
+  const response = await exports.default.fetch(`https://profile.example${path}`, {
+    headers: { "CF-Connecting-IP": ip },
+  });
   return { response, body: await response.text() };
 }
 
@@ -76,15 +78,38 @@ describe("any other path", () => {
 
 describe("HTTP methods", () => {
   it.each(["/", "/card.svg"])("returns an empty body for HEAD %s", async (path) => {
-    const response = await exports.default.fetch(`https://profile.example${path}`, { method: "HEAD" });
+    const response = await exports.default.fetch(`https://profile.example${path}`, {
+      method: "HEAD",
+      headers: { "CF-Connecting-IP": "203.0.113.10" },
+    });
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("");
   });
 
   it.each(["/", "/card.svg"])("returns 405 for POST %s", async (path) => {
-    const response = await exports.default.fetch(`https://profile.example${path}`, { method: "POST" });
+    const response = await exports.default.fetch(`https://profile.example${path}`, {
+      method: "POST",
+      headers: { "CF-Connecting-IP": "203.0.113.10" },
+    });
     expect(response.status).toBe(405);
     expect(response.headers.get("Allow")).toBe("GET, HEAD");
+  });
+});
+
+describe("rate limit", () => {
+  it("returns 429 after one client exceeds 60 requests in a minute", async () => {
+    const ip = "198.51.100.20";
+    for (let i = 0; i < 60; i += 1) {
+      expect((await get("/", ip)).response.status).toBe(200);
+    }
+
+    const blocked = await get("/card.svg", ip);
+    expect(blocked.response.status).toBe(429);
+    expect(blocked.response.headers.get("Retry-After")).toBe("60");
+    expect(blocked.response.headers.get("Cache-Control")).toBe("no-store");
+    expect(blocked.body).toBe("Too Many Requests");
+
+    expect((await get("/", "198.51.100.21")).response.status).toBe(200);
   });
 });
 

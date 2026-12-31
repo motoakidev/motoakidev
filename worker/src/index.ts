@@ -19,8 +19,28 @@ function respond(request: Request, body: string, headers: Record<string, string>
   return new Response(request.method === "HEAD" ? null : body, { headers });
 }
 
+function clientKey(request: Request): string {
+  return request.headers.get("CF-Connecting-IP") ?? "unknown";
+}
+
+async function rejectWhenLimited(request: Request, env: Env): Promise<Response | undefined> {
+  const { success } = await env.PROFILE_RATE_LIMITER.limit({ key: clientKey(request) });
+  if (success) return undefined;
+  return new Response("Too Many Requests", {
+    status: 429,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Retry-After": "60",
+    },
+  });
+}
+
 export default {
-  fetch(request) {
+  async fetch(request, env) {
+    const limited = await rejectWhenLimited(request, env);
+    if (limited) return limited;
+
     const url = new URL(request.url);
     switch (url.pathname) {
       case "/": {
