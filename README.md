@@ -25,6 +25,7 @@ I'm Motoaki. I catch up quickly in new areas, research to understand things, and
 - Least-privilege IAM
 
 **Smart contracts**
+- Solidity
 - Slither
 - Mythril
 
