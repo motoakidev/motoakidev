@@ -6,7 +6,12 @@
   </picture>
 </p>
 
-### Hi there 👋
+Motoakiです。Rails と Go を使った開発をしています。AWS と GKE、Terraform による構成、CI/CD と静的解析、最小権限の IAM も扱います。スマートコントラクトについては、Slither や Mythril などの監査ツールを使った確認ができます。
+
+強みは、新しい領域に早く追いつくこと、調べて理解すること、分野をまたいで設計することです。実装、インフラ、権限設計、コントラクトの静的解析について相談できます。
+
+連絡は GitHub、または X（[@UfUjq](https://x.com/UfUjq)）へお願いします。
+
 <p align="left">
   <img height="20" src="https://komarev.com/ghpvc/?username=motoakidev" />
   <img height="20" src="https://img.shields.io/github/followers/motoakidev?label=follow&logo=github&style=flat" />
@@ -19,18 +24,3 @@
 ![stats](http://github-profile-summary-cards.vercel.app/api/cards/stats?username=motoakidev&theme=github_dark)
 ![productive-time](http://github-profile-summary-cards.vercel.app/api/cards/productive-time?username=motoakidev&theme=github_dark&utcOffset=9)
 ![trophy](https://github-profile-trophy.vercel.app/?username=motoakidev&theme=gruvbox)
-
-<!--
-**Sasaki-Motoaki/Sasaki-Motoaki** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
-
-Here are some ideas to get you started:
-
-- 🔭 I’m currently working on ...
-- 🌱 I’m currently learning ...
-- 👯 I’m looking to collaborate on ...
-- 🤔 I’m looking for help with ...
-- 💬 Ask me about ...
-- 📫 How to reach me: ...
-- 😄 Pronouns: ...
-- ⚡ Fun fact: ...
--->
