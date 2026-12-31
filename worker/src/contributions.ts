@@ -128,16 +128,57 @@ async function writeCache(cache: Cache, payload: CachedStatuses): Promise<void> 
   }
 }
 
+async function readFailureBody(response: Response): Promise<string> {
+  try {
+    return (await response.text()).slice(0, 500);
+  } catch {
+    return "";
+  }
+}
+
+function logGitHubFailure(
+  item: ContributionAllowlistItem,
+  details: {
+    status?: number;
+    statusText?: string;
+    remaining?: string | null;
+    retryAfter?: string | null;
+    body?: string;
+    error?: string;
+  },
+): void {
+  console.error({
+    event: "github_contribution_status_failed",
+    key: contributionKey(item),
+    ...details,
+  });
+}
+
 async function fetchStatus(
   item: ContributionAllowlistItem,
   fetcher: typeof fetch,
 ): Promise<ContributionStatus> {
   const url = `https://api.github.com/repos/${item.owner}/${item.repo}/pulls/${item.number}`;
-  const response = await fetcher(url, {
-    headers: githubHeaders,
-  });
+  let response: Response;
+  try {
+    response = await fetcher(url, {
+      headers: githubHeaders,
+    });
+  } catch (error) {
+    logGitHubFailure(item, {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
   if (!response.ok) {
-    await response.body?.cancel();
+    const body = await readFailureBody(response);
+    logGitHubFailure(item, {
+      status: response.status,
+      statusText: response.statusText,
+      remaining: response.headers.get("x-ratelimit-remaining"),
+      retryAfter: response.headers.get("retry-after"),
+      body,
+    });
     throw new Error(`GitHub returned ${response.status} for ${contributionKey(item)}`);
   }
   const pull = (await response.json()) as GitHubPull;
