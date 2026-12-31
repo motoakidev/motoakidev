@@ -6,9 +6,9 @@
   </picture>
 </p>
 
-I'm Motoaki. My work is setting up the conditions for AI agents to work effectively: development environments, skills, tools and MCP servers, guardrails, and infrastructure.
+I'm Motoaki. My work is setting up the conditions for AI agents to work effectively: development environments, tools and MCP servers, guardrails, and infrastructure.
 
-Application code, infrastructure, and security are the base for that. I catch up quickly in new areas and look things up until the pieces fit.
+As part of that, I focus on instructions for agents, skills, static analysis, and CI/CD pipelines. Application code, infrastructure, and security are the base. I catch up quickly in new areas and look things up until the pieces fit.
 
 ### Contact
 
