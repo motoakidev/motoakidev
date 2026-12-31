@@ -1,3 +1,4 @@
+import type { ActivitySnapshot } from "./activity";
 import type { ContributionCardItem, ContributionStatus } from "./contributions";
 import type { Profile } from "./profile";
 
@@ -45,6 +46,8 @@ const contributionsWidth = 760;
 const contributionRowHeight = 52;
 const contributionsHeaderHeight = 72;
 const contributionsFooterPad = 16;
+const activityWidth = 760;
+const activityHeight = 228;
 
 const statusColors = {
   dark: {
@@ -132,6 +135,59 @@ export function renderContributionsCard(items: ContributionCardItem[], theme: Th
 
 function escapeXml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+}
+
+function formatCount(value: number | undefined): string {
+  return value === undefined ? "—" : String(value);
+}
+
+export function activityCardSize(): { width: number; height: number } {
+  return { width: activityWidth, height: activityHeight };
+}
+
+export function renderActivityCard(snapshot: ActivitySnapshot, theme: Theme): string {
+  const color = palettes[theme];
+  const { width, height } = activityCardSize();
+  const tileFill = theme === "light" ? "#f6f8fa" : "#161b22";
+  const columns = [
+    { label: "Past 24 hours", value: snapshot.counts?.pastDay },
+    { label: "Past 7 days", value: snapshot.counts?.pastWeek },
+    { label: "Past 30 days", value: snapshot.counts?.pastMonth },
+  ];
+  const tiles = columns
+    .map((column, index) => {
+      const x = 24 + index * 240;
+      return `<rect x="${x}" y="84" width="224" height="72" rx="8" fill="${tileFill}"/>
+  <text x="${x + 16}" y="116" font-size="28" font-weight="700" fill="${color.text}">${escapeXml(formatCount(column.value))}</text>
+  <text x="${x + 16}" y="140" font-size="13" fill="${color.muted}">${escapeXml(column.label)}</text>`;
+    })
+    .join("\n  ");
+  const asOf =
+    snapshot.fetchedAt === undefined
+      ? undefined
+      : new Date(snapshot.fetchedAt).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const footer = snapshot.unavailable
+    ? "Counts unavailable. The card does not show zero when GitHub cannot be reached."
+    : snapshot.stale
+      ? `Showing cached counts from ${asOf}. GitHub could not be refreshed.`
+      : "Created pull requests, including drafts, unmerged closes, and his own dependency updates.";
+  const footer2 = snapshot.unavailable
+    ? "Public repositories only. Bot-authored pull requests are excluded."
+    : snapshot.stale
+      ? "Created pull requests in public repositories, including his own. Bot authors excluded."
+      : `Bot-authored pull requests are excluded. Updated hourly. As of ${asOf ?? "unknown"}.`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">Public pull requests</title>
+  <desc id="desc">Pull requests created by motoakidev in public repositories, including his own, over the past 24 hours, 7 days, and 30 days.</desc>
+  <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="12" fill="${color.background}" stroke="${color.border}"/>
+  <text x="24" y="36" font-size="18" font-weight="700" fill="${color.text}">Public pull requests</text>
+  <text x="24" y="58" font-size="12" fill="${color.muted}">Created by @motoakidev in public repositories, including his own. Rolling windows in UTC.</text>
+  ${tiles}
+  <text x="24" y="184" font-size="12" fill="${color.muted}">${escapeXml(footer)}</text>
+  <text x="24" y="204" font-size="12" fill="${color.muted}">${escapeXml(footer2)}</text>
+</svg>
+`;
 }
 
 export function renderPage(profile: Profile): string {

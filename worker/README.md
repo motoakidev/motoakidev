@@ -1,8 +1,8 @@
 # Profile Worker
 
-A Cloudflare Worker that serves the public GitHub profile of `motoakidev` as an HTML page, an SVG introduction card, and an SVG card of selected upstream pull requests.
+A Cloudflare Worker that serves the public GitHub profile of `motoakidev` as an HTML page, an SVG introduction card, an SVG card of selected upstream pull requests, and an SVG card of public pull request counts.
 
-The profile `README.md` shows both cards from `https://motoakidev-profile.ms-voyage.workers.dev`.
+The profile `README.md` shows the cards from `https://motoakidev-profile.ms-voyage.workers.dev`.
 
 ## Routes
 
@@ -11,15 +11,18 @@ The profile `README.md` shows both cards from `https://motoakidev-profile.ms-voy
 | `GET /` | HTML introduction page. |
 | `GET /card.svg` | SVG introduction card. `?theme=light` selects the light card. Any other value, or no value, selects the dark card. |
 | `GET /contributions.svg` | SVG card of the pull requests in the allowlist in `src/contributions.ts`. `?theme=light` selects the light card. Any other value, or no value, selects the dark card. |
+| `GET /activity.svg` | SVG card of pull requests opened by `motoakidev` in public repositories over the past 24 hours, 7 days, and 30 days. `?theme=light` selects the light card. Any other value, or no value, selects the dark card. |
 | Any other path | 404. |
-| Other methods on `/`, `/card.svg`, or `/contributions.svg` | 405. |
+| Other methods on `/`, `/card.svg`, `/contributions.svg`, or `/activity.svg` | 405. |
 | Any request after one client IP exceeds 60 requests in 60 seconds | 429. |
 
 The introduction page and `/card.svg` render the `profile` object in `src/profile.ts`. Edit that object to change what the page and the introduction card show.
 
 `/contributions.svg` shows only the pull requests listed in `contributionAllowlist`. The Worker asks the GitHub API for each pull request's current state and maps it to `OPEN`, `MERGED`, or `CLOSED`. If the API returns an error, including the unauthenticated rate limit on shared Cloudflare IPs, the Worker reads the same state from the public pull request page. The summaries on the card are the strings in the allowlist. Successful status lookups are cached for one hour. If both lookups fail, the card still renders: it uses a cached status when one exists, otherwise `UNKNOWN`. Failed GitHub responses are written to Workers Logs with the status code and response body.
 
-An optional Worker secret named `GITHUB_TOKEN` raises the API rate limit. The card still works without it. To set the secret:
+`/activity.svg` counts pull requests whose author is `motoakidev` and whose repository is public. The three numbers are rolling windows in UTC: the past 24 hours, the past 7 days, and the past 30 days. The count is created pull requests, not merged pull requests. It includes drafts, pull requests closed without merging, and dependency updates that `motoakidev` authored. It includes both `motoakidev`'s public repositories and other people's public repositories. Pull requests authored by bots are excluded because the query uses `author:motoakidev`. The Worker asks the GitHub Search API for `total_count` and always includes `is:public`. The three windows use one source at a time: Search API first, then the public GitHub search page if the API fails. Successful counts are cached for one hour. If both lookups fail, the card still renders: it uses cached counts when they exist and labels them as cached, otherwise it shows an em dash instead of zero. Failure responses use a shorter cache lifetime. The card does not list pull request titles or repository names. Failure logs keep the status code and body length, not the response body.
+
+An optional Worker secret named `GITHUB_TOKEN` raises the API rate limit. The cards still work without it. To set the secret:
 
 1. Create a GitHub personal access token that can read public repositories. A classic token with no scopes is enough for these public pull requests.
 2. In the Cloudflare dashboard, open Worker `motoakidev-profile`, then Settings, then Variables and Secrets. Add a secret named `GITHUB_TOKEN`.
@@ -64,4 +67,4 @@ The Git connection needs these commands:
 - Deploy command: `npx cf deploy --prebuilt`
 - Preview command: `npx cf previews deploy`
 
-Deploy this Worker before the profile README starts pointing at `/contributions.svg`. Until that route is live, the new image URL returns 404.
+Deploy this Worker before the profile README starts pointing at `/activity.svg`. Until that route is live, the new image URL returns 404.

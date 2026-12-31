@@ -1,6 +1,7 @@
+import { loadActivity } from "./activity";
 import { contributionAllowlist, loadContributions } from "./contributions";
 import { profile } from "./profile";
-import { renderCard, renderContributionsCard, renderPage } from "./render";
+import { renderActivityCard, renderCard, renderContributionsCard, renderPage } from "./render";
 
 const cacheControl = "public, max-age=3600";
 
@@ -83,6 +84,23 @@ export default {
         return respond(request, renderContributionsCard(items, theme), {
           "Content-Type": "image/svg+xml",
           "Cache-Control": cacheControl,
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+        });
+      }
+      case "/activity.svg": {
+        const rejected = allowGetOrHead(request);
+        if (rejected) return rejected;
+        const theme = url.searchParams.get("theme") === "light" ? "light" : "dark";
+        const snapshot = await loadActivity(fetch, caches.default, Date.now(), githubToken(env));
+        const activityCache = snapshot.unavailable
+          ? "public, max-age=60"
+          : snapshot.stale
+            ? "public, max-age=300"
+            : cacheControl;
+        return respond(request, renderActivityCard(snapshot, theme), {
+          "Content-Type": "image/svg+xml",
+          "Cache-Control": activityCache,
           "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "default-src 'none'; sandbox",
         });

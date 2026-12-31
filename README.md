@@ -21,3 +21,11 @@ GitHub, or X ([@UfUjq](https://x.com/UfUjq)).
     <img alt="Selected upstream pull requests and their GitHub status" src="https://motoakidev-profile.ms-voyage.workers.dev/contributions.svg?theme=dark" width="760" height="296">
   </picture>
 </p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/activity.svg?theme=dark">
+    <source media="(prefers-color-scheme: light)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/activity.svg?theme=light">
+    <img alt="Pull requests created by motoakidev in public repositories, including his own, over the past 24 hours, 7 days, and 30 days" src="https://motoakidev-profile.ms-voyage.workers.dev/activity.svg?theme=dark" width="760" height="228">
+  </picture>
+</p>
