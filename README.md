@@ -21,6 +21,8 @@ I'm Motoaki. I catch up quickly in new areas, research to understand things, and
 **Cloud / Infra**
 - AWS
 - GKE
+
+**IaC**
 - Terraform
 
 **DevOps / Security**
