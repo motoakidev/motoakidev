@@ -1,20 +1,23 @@
 # Profile Worker
 
-A Cloudflare Worker that serves the public GitHub profile of `motoakidev` as an HTML page and an SVG card.
+A Cloudflare Worker that serves the public GitHub profile of `motoakidev` as an HTML page, an SVG introduction card, and an SVG card of selected upstream pull requests.
 
-This Worker is phase 1 of moving the profile README off third-party stat widgets. The profile `README.md` shows the card from `https://motoakidev-profile.ms-voyage.workers.dev/card.svg`. The third-party stat widgets are still in that README.
+The profile `README.md` shows both cards from `https://motoakidev-profile.ms-voyage.workers.dev`.
 
 ## Routes
 
 | Route | Response |
 | --- | --- |
 | `GET /` | HTML introduction page. |
-| `GET /card.svg` | SVG card. `?theme=light` selects the light card. Any other value, or no value, selects the dark card. |
+| `GET /card.svg` | SVG introduction card. `?theme=light` selects the light card. Any other value, or no value, selects the dark card. |
+| `GET /contributions.svg` | SVG card of the pull requests in the allowlist in `src/contributions.ts`. `?theme=light` selects the light card. Any other value, or no value, selects the dark card. |
 | Any other path | 404. |
-| Other methods on `/` or `/card.svg` | 405. |
+| Other methods on `/`, `/card.svg`, or `/contributions.svg` | 405. |
 | Any request after one client IP exceeds 60 requests in 60 seconds | 429. |
 
-Both routes render the `profile` object in `src/profile.ts`. Edit that object to change what the page and the card show.
+The introduction page and `/card.svg` render the `profile` object in `src/profile.ts`. Edit that object to change what the page and the introduction card show.
+
+`/contributions.svg` shows only the pull requests listed in `contributionAllowlist`. The Worker asks the GitHub API for each pull request's current state and maps it to `OPEN`, `MERGED`, or `CLOSED`. The summaries on the card are the strings in the allowlist. Successful status lookups are cached for one hour. If GitHub is unavailable, the card still renders: it uses a cached status when one exists, otherwise `UNKNOWN`.
 
 The Worker configuration lives in `cloudflare.config.ts`. `cf build` and `cf deploy` still run the Wrangler bundler, so `wrangler` stays a development dependency.
 
@@ -52,3 +55,5 @@ The Git connection needs these commands:
 - Build command: `npx cf build`
 - Deploy command: `npx cf deploy --prebuilt`
 - Preview command: `npx cf previews deploy`
+
+Deploy this Worker before the profile README starts pointing at `/contributions.svg`. Until that route is live, the new image URL returns 404.

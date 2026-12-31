@@ -1,5 +1,6 @@
+import { loadContributions } from "./contributions";
 import { profile } from "./profile";
-import { renderCard, renderPage } from "./render";
+import { renderCard, renderContributionsCard, renderPage } from "./render";
 
 const cacheControl = "public, max-age=3600";
 
@@ -57,6 +58,18 @@ export default {
         if (rejected) return rejected;
         const theme = url.searchParams.get("theme") === "light" ? "light" : "dark";
         return respond(request, renderCard(profile, theme), {
+          "Content-Type": "image/svg+xml",
+          "Cache-Control": cacheControl,
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+        });
+      }
+      case "/contributions.svg": {
+        const rejected = allowGetOrHead(request);
+        if (rejected) return rejected;
+        const theme = url.searchParams.get("theme") === "light" ? "light" : "dark";
+        const items = await loadContributions();
+        return respond(request, renderContributionsCard(items, theme), {
           "Content-Type": "image/svg+xml",
           "Cache-Control": cacheControl,
           "X-Content-Type-Options": "nosniff",

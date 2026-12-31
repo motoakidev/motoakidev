@@ -14,15 +14,10 @@ As part of that, I focus on instructions for agents, skills, static analysis, an
 
 GitHub, or X ([@UfUjq](https://x.com/UfUjq)).
 
-<p align="left">
-  <img height="20" src="https://komarev.com/ghpvc/?username=motoakidev" />
-  <img height="20" src="https://img.shields.io/github/followers/motoakidev?label=follow&logo=github&style=flat" />
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/contributions.svg?theme=dark">
+    <source media="(prefers-color-scheme: light)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/contributions.svg?theme=light">
+    <img alt="Selected upstream pull requests and their GitHub status" src="https://motoakidev-profile.ms-voyage.workers.dev/contributions.svg?theme=dark" width="760" height="296">
+  </picture>
 </p>
-
-
-![profile-details](http://github-profile-summary-cards.vercel.app/api/cards/profile-details?username=motoakidev&theme=github_dark)
-![repos-per-language](http://github-profile-summary-cards.vercel.app/api/cards/repos-per-language?username=motoakidev&theme=github_dark)
-![most-commit-language](http://github-profile-summary-cards.vercel.app/api/cards/most-commit-language?username=motoakidev&theme=github_dark)
-![stats](http://github-profile-summary-cards.vercel.app/api/cards/stats?username=motoakidev&theme=github_dark)
-![productive-time](http://github-profile-summary-cards.vercel.app/api/cards/productive-time?username=motoakidev&theme=github_dark&utcOffset=9)
-![trophy](https://github-profile-trophy.vercel.app/?username=motoakidev&theme=gruvbox)

@@ -1,3 +1,4 @@
+import type { ContributionCardItem, ContributionStatus } from "./contributions";
 import type { Profile } from "./profile";
 
 const palettes = {
@@ -40,6 +41,25 @@ function safeHttpUrl(value: string): string {
 
 const cardWidth = 480;
 const cardHeight = 160;
+const contributionsWidth = 760;
+const contributionRowHeight = 52;
+const contributionsHeaderHeight = 72;
+const contributionsFooterPad = 16;
+
+const statusColors = {
+  dark: {
+    OPEN: { fill: "#3d2e00", text: "#d29922" },
+    MERGED: { fill: "#0d2818", text: "#3fb950" },
+    CLOSED: { fill: "#3d1214", text: "#f85149" },
+    UNKNOWN: { fill: "#21262d", text: "#9198a1" },
+  },
+  light: {
+    OPEN: { fill: "#fff8c5", text: "#9a6700" },
+    MERGED: { fill: "#dafbe1", text: "#1a7f37" },
+    CLOSED: { fill: "#ffebe9", text: "#cf222e" },
+    UNKNOWN: { fill: "#f6f8fa", text: "#59636e" },
+  },
+} as const;
 
 export function renderCard(profile: Profile, theme: Theme): string {
   const color = palettes[theme];
@@ -63,6 +83,55 @@ export function renderCard(profile: Profile, theme: Theme): string {
   <text x="148" y="132" font-size="13" fill="${color.accent}">${profile.url}</text>
 </svg>
 `;
+}
+
+export function contributionsCardSize(itemCount: number): { width: number; height: number } {
+  return {
+    width: contributionsWidth,
+    height: contributionsHeaderHeight + itemCount * contributionRowHeight + contributionsFooterPad,
+  };
+}
+
+function statusBadge(
+  status: ContributionStatus,
+  theme: Theme,
+  x: number,
+  y: number,
+): string {
+  const color = statusColors[theme][status];
+  const width = status === "UNKNOWN" ? 78 : status === "MERGED" ? 68 : 60;
+  return escapedMarkup`<rect x="${x}" y="${y}" width="${width}" height="20" rx="10" fill="${color.fill}"/>
+  <text x="${x + width / 2}" y="${y + 14}" text-anchor="middle" font-size="11" font-weight="700" fill="${color.text}">${status}</text>`;
+}
+
+export function renderContributionsCard(items: ContributionCardItem[], theme: Theme): string {
+  const color = palettes[theme];
+  const { width, height } = contributionsCardSize(items.length);
+  const rows = items
+    .map((item, index) => {
+      const y = contributionsHeaderHeight + index * contributionRowHeight;
+      const label = `${item.owner}/${item.repo} #${item.number}`;
+      const rowFill = theme === "light" ? "#f6f8fa" : "#161b22";
+      return `<rect x="24" y="${y}" width="${width - 48}" height="44" rx="8" fill="${rowFill}"/>
+  ${statusBadge(item.status, theme, 36, y + 12)}
+  <text x="128" y="${y + 20}" font-size="13" font-weight="700" fill="${color.text}">${escapeXml(label)}</text>
+  <text x="128" y="${y + 36}" font-size="12" fill="${color.muted}">${escapeXml(item.summary)}</text>`;
+    })
+    .join("\n  ");
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">Upstream contributions</title>
+  <desc id="desc">Selected pull requests to other projects, with status from GitHub.</desc>
+  <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="12" fill="${color.background}" stroke="${color.border}"/>
+  <text x="24" y="36" font-size="18" font-weight="700" fill="${color.text}">Upstream contributions</text>
+  <text x="24" y="58" font-size="12" fill="${color.muted}">Selected pull requests. Status comes from GitHub.</text>
+  ${rows}
+</svg>
+`;
+}
+
+function escapeXml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 }
 
 export function renderPage(profile: Profile): string {
