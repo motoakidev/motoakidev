@@ -6,35 +6,9 @@
   </picture>
 </p>
 
-I'm Motoaki. I catch up quickly in new areas, research to understand things, and design across domains.
+I'm Motoaki. My work is setting up the conditions for AI agents to work effectively: development environments, skills, tools and MCP servers, guardrails, and infrastructure.
 
-### Tech stack
-
-**Languages**
-- Ruby
-- Go
-- Solidity
-
-**Frameworks**
-- Rails
-
-**Cloud / Infra**
-- AWS
-- GKE
-
-**IaC**
-- Terraform
-
-**DevOps / Security**
-- CI/CD
-- Static analysis
-- Least-privilege IAM
-- Slither
-- Mythril
-
-### Ask me about
-
-Implementation, infrastructure, permission design, and static analysis of contracts.
+Application code, infrastructure, and security are the base for that. I catch up quickly in new areas and look things up until the pieces fit.
 
 ### Contact
 
