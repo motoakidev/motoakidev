@@ -1,6 +1,12 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { renderCard, renderPage } from "../src/render";
+import {
+  clearContributionCache,
+  contributionAllowlist,
+  loadContributions,
+  statusFromPull,
+} from "../src/contributions";
+import { renderCard, renderContributionsCard, renderPage } from "../src/render";
 
 const facts = ["Motoaki", "motoakidev", "Japan", "https://github.com/motoakidev"];
 
@@ -67,8 +73,85 @@ describe("GET /card.svg", () => {
   );
 });
 
+describe("GET /contributions.svg", () => {
+  it("serves the allowlisted pull requests as a publicly cacheable SVG card", async () => {
+    const { response, body } = await get("/contributions.svg");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("image/svg+xml");
+    expect(response.headers.get("Cache-Control")).toContain("public");
+    expect(maxAge(response)).toBeGreaterThan(0);
+    expect(body).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    for (const item of contributionAllowlist) {
+      expect(svgText(body)).toContain(`${item.owner}/${item.repo} #${item.number}`);
+      expect(svgText(body)).toContain(item.summary);
+    }
+  });
+
+  it("renders a light contributions card that differs from the dark one", async () => {
+    const dark = await get("/contributions.svg?theme=dark");
+    const light = await get("/contributions.svg?theme=light");
+
+    expect(light.response.status).toBe(200);
+    expect(light.body).not.toBe(dark.body);
+    expect(svgText(light.body)).toContain("Upstream contributions");
+  });
+
+  it.each(["/contributions.svg", "/contributions.svg?theme=", "/contributions.svg?theme=sepia"])(
+    "falls back to the dark contributions card for %s",
+    async (path) => {
+      const dark = await get("/contributions.svg?theme=dark");
+
+      expect((await get(path)).body).toBe(dark.body);
+    },
+  );
+});
+
+describe("contribution status", () => {
+  it("maps GitHub pull request fields to OPEN, MERGED, and CLOSED", () => {
+    expect(statusFromPull({ state: "open", merged: false })).toBe("OPEN");
+    expect(statusFromPull({ state: "closed", merged: true })).toBe("MERGED");
+    expect(statusFromPull({ state: "closed", merged_at: "2023-06-16T09:55:41Z" })).toBe("MERGED");
+    expect(statusFromPull({ state: "closed", merged: false })).toBe("CLOSED");
+  });
+
+  it("keeps the card items when GitHub requests fail", async () => {
+    await clearContributionCache();
+    const items = await loadContributions(async () => {
+      throw new Error("network down");
+    });
+
+    expect(items).toHaveLength(contributionAllowlist.length);
+    expect(items.every((item) => item.status === "UNKNOWN")).toBe(true);
+    expect(renderContributionsCard(items, "light")).toContain("UNKNOWN");
+  });
+
+  it("reads OPEN and MERGED from GitHub and reuses the cached statuses", async () => {
+    await clearContributionCache();
+    let calls = 0;
+    const fetcher: typeof fetch = async (input) => {
+      calls += 1;
+      const url = String(input);
+      if (url.includes("/pulls/48404")) {
+        return Response.json({ state: "open", merged: false });
+      }
+      return Response.json({ state: "closed", merged: true });
+    };
+
+    const first = await loadContributions(fetcher);
+    const second = await loadContributions(fetcher);
+
+    expect(first.find((item) => item.number === 48404)?.status).toBe("OPEN");
+    expect(first.filter((item) => item.number !== 48404).every((item) => item.status === "MERGED")).toBe(
+      true,
+    );
+    expect(second).toEqual(first);
+    expect(calls).toBe(contributionAllowlist.length);
+  });
+});
+
 describe("any other path", () => {
-  it.each(["/card", "/card.svg/", "/index.html", "/favicon.ico"])(
+  it.each(["/card", "/card.svg/", "/contributions.svg/", "/index.html", "/favicon.ico"])(
     "returns 404 for %s",
     async (path) => {
       expect((await get(path)).response.status).toBe(404);
@@ -77,7 +160,7 @@ describe("any other path", () => {
 });
 
 describe("HTTP methods", () => {
-  it.each(["/", "/card.svg"])("returns an empty body for HEAD %s", async (path) => {
+  it.each(["/", "/card.svg", "/contributions.svg"])("returns an empty body for HEAD %s", async (path) => {
     const response = await exports.default.fetch(`https://profile.example${path}`, {
       method: "HEAD",
       headers: { "CF-Connecting-IP": "203.0.113.10" },
@@ -86,7 +169,7 @@ describe("HTTP methods", () => {
     expect(await response.text()).toBe("");
   });
 
-  it.each(["/", "/card.svg"])("returns 405 for POST %s", async (path) => {
+  it.each(["/", "/card.svg", "/contributions.svg"])("returns 405 for POST %s", async (path) => {
     const response = await exports.default.fetch(`https://profile.example${path}`, {
       method: "POST",
       headers: { "CF-Connecting-IP": "203.0.113.10" },
@@ -125,6 +208,21 @@ describe("escaping", () => {
     ["HTML page", renderPage(hostile)],
     ["dark SVG card", renderCard(hostile, "dark")],
     ["light SVG card", renderCard(hostile, "light")],
+    [
+      "light contributions card",
+      renderContributionsCard(
+        [
+          {
+            owner: "<script>",
+            repo: "repo",
+            number: 1,
+            summary: `Tom & Jerry's <b>`,
+            status: "OPEN",
+          },
+        ],
+        "light",
+      ),
+    ],
   ])("keeps profile text from becoming markup in the %s", (_name, output) => {
     expect(output).not.toContain("<script>");
     expect(output).not.toContain("<b>");
