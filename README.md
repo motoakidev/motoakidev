@@ -13,6 +13,7 @@ I'm Motoaki. I catch up quickly in new areas, research to understand things, and
 **Languages**
 - Ruby
 - Go
+- Solidity
 
 **Frameworks**
 - Rails
@@ -26,9 +27,6 @@ I'm Motoaki. I catch up quickly in new areas, research to understand things, and
 - CI/CD
 - Static analysis
 - Least-privilege IAM
-
-**Smart contracts**
-- Solidity
 - Slither
 - Mythril
 
