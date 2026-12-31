@@ -10,9 +10,12 @@ I'm Motoaki. I catch up quickly in new areas, research to understand things, and
 
 ### Tech stack
 
-**Languages / Frameworks**
-- Rails
+**Languages**
+- Ruby
 - Go
+
+**Frameworks**
+- Rails
 
 **Cloud / Infra**
 - AWS
