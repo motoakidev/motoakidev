@@ -11,9 +11,13 @@ export interface ContributionCardItem extends ContributionAllowlistItem {
   status: ContributionStatus;
 }
 
-interface CachedStatuses {
+interface CachedEntry {
+  status: ContributionStatus;
   fetchedAt: number;
-  statuses: Record<string, ContributionStatus>;
+}
+
+interface CachedStatuses {
+  entries: Record<string, CachedEntry>;
 }
 
 interface GitHubPull {
@@ -24,7 +28,7 @@ interface GitHubPull {
 
 const freshTtlMs = 60 * 60 * 1000;
 const staleTtlSeconds = 7 * 24 * 60 * 60;
-const cacheKey = "https://contributions.cache/statuses-v1";
+const cacheKey = "https://contributions.cache/statuses-v2";
 const githubHeaders = {
   Accept: "application/vnd.github+json",
   "User-Agent": "motoakidev-profile",
@@ -73,18 +77,24 @@ export function statusFromPull(pull: GitHubPull): ContributionStatus {
   return "UNKNOWN";
 }
 
-function isFresh(cached: CachedStatuses, now: number): boolean {
-  return now - cached.fetchedAt < freshTtlMs;
+function isEntryFresh(entry: CachedEntry | undefined, now: number): boolean {
+  return entry !== undefined && now - entry.fetchedAt < freshTtlMs;
 }
 
 function withStatuses(
   allowlist: ContributionAllowlistItem[],
-  statuses: Record<string, ContributionStatus> | undefined,
+  entries: Record<string, CachedEntry> | undefined,
 ): ContributionCardItem[] {
   return allowlist.map((item) => ({
     ...item,
-    status: statuses?.[contributionKey(item)] ?? "UNKNOWN",
+    status: entries?.[contributionKey(item)]?.status ?? "UNKNOWN",
   }));
+}
+
+function isCachedStatuses(value: unknown): value is CachedStatuses {
+  if (!value || typeof value !== "object" || !("entries" in value)) return false;
+  const entries = (value as CachedStatuses).entries;
+  return Boolean(entries) && typeof entries === "object";
 }
 
 async function readCache(cache: Cache): Promise<CachedStatuses | undefined> {
@@ -92,10 +102,8 @@ async function readCache(cache: Cache): Promise<CachedStatuses | undefined> {
   try {
     const hit = await cache.match(cacheKey);
     if (!hit) return undefined;
-    const parsed = (await hit.json()) as CachedStatuses;
-    if (!parsed || typeof parsed.fetchedAt !== "number" || typeof parsed.statuses !== "object") {
-      return undefined;
-    }
+    const parsed: unknown = await hit.json();
+    if (!isCachedStatuses(parsed)) return undefined;
     memoryCache = parsed;
     return parsed;
   } catch {
@@ -143,31 +151,34 @@ export async function loadContributions(
   now: number = Date.now(),
 ): Promise<ContributionCardItem[]> {
   const cached = await readCache(cache);
-  if (cached && isFresh(cached, now)) {
-    return withStatuses(allowlist, cached.statuses);
+  const entries: Record<string, CachedEntry> = { ...(cached?.entries ?? {}) };
+  const staleItems = allowlist.filter((item) => !isEntryFresh(entries[contributionKey(item)], now));
+
+  if (staleItems.length === 0) {
+    return withStatuses(allowlist, entries);
   }
 
-  const statuses: Record<string, ContributionStatus> = { ...(cached?.statuses ?? {}) };
   let fetchedAny = false;
 
   await Promise.all(
-    allowlist.map(async (item) => {
+    staleItems.map(async (item) => {
+      const key = contributionKey(item);
       try {
-        statuses[contributionKey(item)] = await fetchStatus(item, fetcher);
+        entries[key] = { status: await fetchStatus(item, fetcher), fetchedAt: now };
         fetchedAny = true;
       } catch {
-        if (!statuses[contributionKey(item)]) {
-          statuses[contributionKey(item)] = "UNKNOWN";
+        if (!entries[key]) {
+          entries[key] = { status: "UNKNOWN", fetchedAt: 0 };
         }
       }
     }),
   );
 
   if (fetchedAny) {
-    await writeCache(cache, { fetchedAt: now, statuses });
+    await writeCache(cache, { entries });
   }
 
-  return withStatuses(allowlist, statuses);
+  return withStatuses(allowlist, entries);
 }
 
 export async function clearContributionCache(cache: Cache = caches.default): Promise<void> {

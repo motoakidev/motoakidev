@@ -148,6 +148,41 @@ describe("contribution status", () => {
     expect(second).toEqual(first);
     expect(calls).toBe(contributionAllowlist.length);
   });
+
+  it("retries a failed lookup without refreshing its cached age", async () => {
+    await clearContributionCache();
+    const startedAt = 1_700_000_000_000;
+    let renovateShouldFail = false;
+    let renovateCalls = 0;
+    const fetcher: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/pulls/48404")) {
+        renovateCalls += 1;
+        if (renovateShouldFail) return new Response("missing", { status: 404 });
+        return Response.json({ state: "open", merged: false });
+      }
+      return Response.json({ state: "closed", merged: true });
+    };
+
+    const first = await loadContributions(fetcher, caches.default, contributionAllowlist, startedAt);
+    expect(first.find((item) => item.number === 48404)?.status).toBe("OPEN");
+
+    renovateShouldFail = true;
+    const afterHour = startedAt + 60 * 60 * 1000 + 1;
+    const stale = await loadContributions(fetcher, caches.default, contributionAllowlist, afterHour);
+    expect(stale.find((item) => item.number === 48404)?.status).toBe("OPEN");
+    expect(renovateCalls).toBe(2);
+
+    renovateShouldFail = false;
+    const retried = await loadContributions(
+      fetcher,
+      caches.default,
+      contributionAllowlist,
+      afterHour + 1,
+    );
+    expect(retried.find((item) => item.number === 48404)?.status).toBe("OPEN");
+    expect(renovateCalls).toBe(3);
+  });
 });
 
 describe("any other path", () => {
