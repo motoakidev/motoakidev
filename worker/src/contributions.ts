@@ -152,10 +152,22 @@ async function writeCache(cache: Cache, payload: CachedStatuses): Promise<void> 
 }
 
 async function readFailureBody(response: Response): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
   try {
-    return (await response.text()).slice(0, 500);
+    while (text.length < 500) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return text.slice(0, 500);
   } catch {
-    return "";
+    return text.slice(0, 500);
+  } finally {
+    await reader.cancel();
   }
 }
 
