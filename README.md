@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/card.svg?theme=dark">
+    <source media="(prefers-color-scheme: light)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/card.svg?theme=light">
+    <img alt="Motoaki (@motoakidev), Japan" src="https://motoakidev-profile.ms-voyage.workers.dev/card.svg?theme=dark" width="480" height="160">
+  </picture>
+</p>
+
 ### Hi there 👋
 <p align="left">
   <img height="20" src="https://komarev.com/ghpvc/?username=motoakidev" />
