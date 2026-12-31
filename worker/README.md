@@ -35,3 +35,14 @@ npm run typecheck
 ```
 
 `npm test` runs the tests in the Workers runtime through `@cloudflare/vitest-plugin`. `npm run typecheck` runs `wrangler types` first. That command writes `worker-configuration.d.ts`, which Git ignores.
+
+## Workers Builds
+
+This Worker is the deploy target for Cloudflare Workers Builds. Connect the GitHub repository `motoakidev/motoakidev` from the Cloudflare dashboard. After that, a push deploys automatically.
+
+Set the Workers Builds root directory to `worker`. The dashboard Worker name must be `motoakidev-profile`, matching `wrangler.jsonc`.
+
+The Git connection needs these two commands:
+
+- Deploy command: `npx wrangler deploy`
+- Preview command: `npx wrangler preview`
