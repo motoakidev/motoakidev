@@ -1,6 +1,6 @@
 # Profile Worker
 
-A Cloudflare Worker that serves the public GitHub profile of `motoakidev` as an HTML page, an SVG introduction card, an SVG card of selected upstream pull requests, and an SVG card of public pull request counts.
+A Cloudflare Worker that serves the public GitHub profile of `motoakidev` as an HTML page, an SVG introduction card, an SVG career timeline card, an SVG card of selected upstream pull requests, and an SVG card of public pull request counts.
 
 The profile `README.md` shows the cards from `https://motoakidev-profile.ms-voyage.workers.dev`.
 
@@ -10,13 +10,16 @@ The profile `README.md` shows the cards from `https://motoakidev-profile.ms-voya
 | --- | --- |
 | `GET /` | HTML introduction page. |
 | `GET /card.svg` | SVG introduction card. `?theme=light` selects the light card. Any other value, or no value, selects the dark card. |
+| `GET /timeline.svg` | SVG career timeline card. The entries are the hardcoded list in `src/timeline.ts`. `?theme=light` selects the light card. Any other value, or no value, selects the dark card. |
 | `GET /contributions.svg` | SVG card of the pull requests in the allowlist in `src/contributions.ts`. `?theme=light` selects the light card. Any other value, or no value, selects the dark card. |
 | `GET /activity.svg` | SVG card of pull requests opened by `motoakidev` in public repositories over the past 24 hours, 7 days, and 30 days. `?theme=light` selects the light card. Any other value, or no value, selects the dark card. |
 | Any other path | 404. |
-| Other methods on `/`, `/card.svg`, `/contributions.svg`, or `/activity.svg` | 405. |
+| Other methods on `/`, `/card.svg`, `/timeline.svg`, `/contributions.svg`, or `/activity.svg` | 405. |
 | Any request after one client IP exceeds 60 requests in 60 seconds | 429. |
 
 The introduction page and `/card.svg` render the `profile` object in `src/profile.ts`. Edit that object to change what the page and the introduction card show.
+
+`/timeline.svg` renders the `timelineEntries` list in `src/timeline.ts`. The card does not call an external API. Long lines wrap so the text stays inside the card.
 
 `/contributions.svg` shows only the pull requests listed in `contributionAllowlist`. The Worker asks the GitHub API for each pull request's current state and maps it to `OPEN`, `MERGED`, or `CLOSED`. If the API returns an error, including the unauthenticated rate limit on shared Cloudflare IPs, the Worker reads the same state from the public pull request page. The summaries on the card are the strings in the allowlist. Successful status lookups are cached for one hour. If both lookups fail, the card still renders: it uses a cached status when one exists, otherwise `UNKNOWN`. Failed GitHub responses are written to Workers Logs with the status code and response body.
 
@@ -67,4 +70,4 @@ The Git connection needs these commands:
 - Deploy command: `npx cf deploy --prebuilt`
 - Preview command: `npx cf previews deploy`
 
-Deploy this Worker before the profile README starts pointing at `/activity.svg`. Until that route is live, the new image URL returns 404.
+Deploy this Worker before the profile README starts pointing at `/timeline.svg`. Until that route is live, the new image URL returns 404.

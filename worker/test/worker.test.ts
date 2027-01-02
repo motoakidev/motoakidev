@@ -15,7 +15,17 @@ import {
   statusFromPull,
   statusFromPullHtml,
 } from "../src/contributions";
-import { renderActivityCard, renderCard, renderContributionsCard, renderPage } from "../src/render";
+import {
+  measureSvgText,
+  renderActivityCard,
+  renderCard,
+  renderContributionsCard,
+  renderPage,
+  renderTimelineCard,
+  timelineCardSize,
+  wrapSvgText,
+} from "../src/render";
+import { timelineEntries, timelineTitle } from "../src/timeline";
 
 const facts = ["Motoaki", "motoakidev", "Japan", "https://github.com/motoakidev"];
 
@@ -244,6 +254,104 @@ describe("contribution status", () => {
 
     await loadContributions(fetcher, caches.default, contributionAllowlist, Date.now(), "test-token");
     expect(authorizations).toEqual(Array(contributionAllowlist.length).fill("Bearer test-token"));
+  });
+});
+
+const timelineFacts = [
+  timelineTitle,
+  "2023.03–Present",
+  "VirtualWall",
+  "Tech Lead",
+  "2023.03–2023",
+  "Backend-centered product work across frontend, infrastructure, CI/CD, and smart contracts.",
+  "2024–2026.04",
+  "Platform release and reliability; later security work and organization-wide AI coding tools.",
+  "2026.05–Present",
+  "System integration after a business transfer; security and development guardrails for AI-assisted work.",
+  "2020.04–2023.02",
+  "Lestas",
+  "Backend Engineer",
+  "In-house e-commerce. Backend in Rails and Go; later frontend, infrastructure, and CI.",
+  "2018.04–2020.01",
+  "NSC",
+  "Manufacturing",
+];
+
+function joinedSvgText(svg: string): string {
+  return svgText(svg).replace(/\n/g, " ");
+}
+
+describe("GET /timeline.svg", () => {
+  it("serves the hardcoded career timeline as a publicly cacheable SVG card", async () => {
+    const { response, body } = await get("/timeline.svg");
+    const text = joinedSvgText(body);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("image/svg+xml");
+    expect(response.headers.get("Cache-Control")).toContain("public");
+    expect(maxAge(response)).toBeGreaterThan(0);
+    expect(body).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    for (const fact of timelineFacts) expect(text).toContain(fact);
+    expect(text).not.toContain("Rails backend first");
+    expect(body).not.toContain("github.com");
+  });
+
+  it("renders a light timeline card that differs from the dark one", async () => {
+    const dark = await get("/timeline.svg?theme=dark");
+    const light = await get("/timeline.svg?theme=light");
+
+    expect(light.response.status).toBe(200);
+    expect(light.body).not.toBe(dark.body);
+    expect(joinedSvgText(light.body)).toContain("Experience");
+    expect(joinedSvgText(light.body)).toContain(
+      "In-house e-commerce. Backend in Rails and Go; later frontend, infrastructure, and CI.",
+    );
+  });
+
+  it.each(["/timeline.svg", "/timeline.svg?theme=", "/timeline.svg?theme=sepia"])(
+    "falls back to the dark timeline card for %s",
+    async (path) => {
+      const dark = await get("/timeline.svg?theme=dark");
+
+      expect((await get(path)).body).toBe(dark.body);
+    },
+  );
+
+  it("wraps long lines so they stay inside the card", () => {
+    const svg = renderTimelineCard("light");
+    const { width } = timelineCardSize();
+    const texts = Array.from(svg.matchAll(/<text x="(\d+(?:\.\d+)?)"[^>]*font-size="(\d+)"[^>]*>([^<]*)<\/text>/g));
+
+    expect(texts.length).toBeGreaterThan(timelineFacts.length);
+    for (const match of texts) {
+      const x = Number(match[1]);
+      const fontSize = Number(match[2]);
+      const value = match[3] ?? "";
+      const bold = match[0].includes('font-weight="700"');
+      expect(x + measureSvgText(value, fontSize, bold)).toBeLessThanOrEqual(width - 24);
+    }
+  });
+
+  it("keeps VirtualWall as one company block with period items", () => {
+    expect(timelineEntries[0]?.company).toBe("VirtualWall");
+    expect(timelineEntries[0]?.items).toHaveLength(3);
+    expect(timelineEntries.map((entry) => entry.company)).toEqual(["VirtualWall", "Lestas", "NSC"]);
+  });
+});
+
+describe("svg text wrapping", () => {
+  it("breaks a long sentence onto more than one line", () => {
+    const lines = wrapSvgText(
+      "Backend-centered product work across frontend, infrastructure, CI/CD, and smart contracts.",
+      220,
+      13,
+    );
+
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join(" ")).toBe(
+      "Backend-centered product work across frontend, infrastructure, CI/CD, and smart contracts.",
+    );
+    for (const line of lines) expect(measureSvgText(line, 13)).toBeLessThanOrEqual(220);
   });
 });
 
@@ -489,7 +597,7 @@ describe("public pull request counts", () => {
 });
 
 describe("any other path", () => {
-  it.each(["/card", "/card.svg/", "/contributions.svg/", "/activity.svg/", "/index.html", "/favicon.ico"])(
+  it.each(["/card", "/card.svg/", "/contributions.svg/", "/timeline.svg/", "/activity.svg/", "/index.html", "/favicon.ico"])(
     "returns 404 for %s",
     async (path) => {
       expect((await get(path)).response.status).toBe(404);
@@ -498,7 +606,7 @@ describe("any other path", () => {
 });
 
 describe("HTTP methods", () => {
-  it.each(["/", "/card.svg", "/contributions.svg", "/activity.svg"])("returns an empty body for HEAD %s", async (path) => {
+  it.each(["/", "/card.svg", "/contributions.svg", "/timeline.svg", "/activity.svg"])("returns an empty body for HEAD %s", async (path) => {
     const response = await exports.default.fetch(`https://profile.example${path}`, {
       method: "HEAD",
       headers: { "CF-Connecting-IP": "203.0.113.10" },
@@ -507,7 +615,7 @@ describe("HTTP methods", () => {
     expect(await response.text()).toBe("");
   });
 
-  it.each(["/", "/card.svg", "/contributions.svg", "/activity.svg"])("returns 405 for POST %s", async (path) => {
+  it.each(["/", "/card.svg", "/contributions.svg", "/timeline.svg", "/activity.svg"])("returns 405 for POST %s", async (path) => {
     const response = await exports.default.fetch(`https://profile.example${path}`, {
       method: "POST",
       headers: { "CF-Connecting-IP": "203.0.113.10" },
@@ -573,6 +681,8 @@ describe("escaping", () => {
         "light",
       ),
     ],
+    ["light timeline card", renderTimelineCard("light")],
+    ["dark timeline card", renderTimelineCard("dark")],
   ])("keeps profile text from becoming markup in the %s", (_name, output) => {
     expect(output).not.toContain("<script>");
     expect(output).not.toContain("<b>");
