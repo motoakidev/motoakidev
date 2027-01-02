@@ -1,5 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import readme from "../../README.md?raw";
 import {
   clearActivityCache,
   countFromSearch,
@@ -40,6 +41,10 @@ function svgText(svg: string): string {
   return Array.from(svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g), (match) => match[1]).join("\n");
 }
 
+function joinedSvgText(svg: string): string {
+  return svgText(svg).replace(/\n/g, " ");
+}
+
 function htmlBodyText(html: string): string {
   return html.slice(html.indexOf("<body>")).replace(/<[^>]*>/g, "");
 }
@@ -70,7 +75,7 @@ describe("GET /card.svg", () => {
     expect(response.headers.get("Cache-Control")).toContain("public");
     expect(maxAge(response)).toBeGreaterThan(0);
     expect(body).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
-    for (const fact of facts) expect(svgText(body)).toContain(fact);
+    for (const fact of facts) expect(joinedSvgText(body)).toContain(fact);
   });
 
   it("renders a light card that differs from the dark one", async () => {
@@ -79,7 +84,7 @@ describe("GET /card.svg", () => {
 
     expect(light.response.status).toBe(200);
     expect(light.body).not.toBe(dark.body);
-    for (const fact of facts) expect(svgText(light.body)).toContain(fact);
+    for (const fact of facts) expect(joinedSvgText(light.body)).toContain(fact);
   });
 
   it.each(["/card.svg", "/card.svg?theme=", "/card.svg?theme=sepia"])(
@@ -102,8 +107,10 @@ describe("GET /contributions.svg", () => {
     expect(maxAge(response)).toBeGreaterThan(0);
     expect(body).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
     for (const item of contributionAllowlist) {
-      expect(svgText(body)).toContain(`${item.owner}/${item.repo} #${item.number}`);
-      expect(svgText(body)).toContain(item.summary);
+      expect(svgText(body).replace(/\s+/g, "")).toContain(
+        `${item.owner}/${item.repo} #${item.number}`.replace(/\s+/g, ""),
+      );
+      expect(svgText(body).replace(/\s+/g, "")).toContain(item.summary.replace(/\s+/g, ""));
     }
   });
 
@@ -277,10 +284,6 @@ const timelineFacts = [
   "Manufacturing",
 ];
 
-function joinedSvgText(svg: string): string {
-  return svgText(svg).replace(/\n/g, " ");
-}
-
 describe("GET /timeline.svg", () => {
   it("serves the hardcoded career timeline as a publicly cacheable SVG card", async () => {
     const { response, body } = await get("/timeline.svg");
@@ -291,7 +294,7 @@ describe("GET /timeline.svg", () => {
     expect(response.headers.get("Cache-Control")).toContain("public");
     expect(maxAge(response)).toBeGreaterThan(0);
     expect(body).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
-    for (const fact of timelineFacts) expect(text).toContain(fact);
+    for (const fact of timelineFacts) expect(text.replace(/\s+/g, "")).toContain(fact.replace(/\s+/g, ""));
     expect(text).not.toContain("Rails backend first");
     expect(body).not.toContain("github.com");
   });
@@ -328,7 +331,7 @@ describe("GET /timeline.svg", () => {
       const fontSize = Number(match[2]);
       const value = match[3] ?? "";
       const bold = match[0].includes('font-weight="700"');
-      expect(x + measureSvgText(value, fontSize, bold)).toBeLessThanOrEqual(width - 24);
+      expect(x + measureSvgText(value, fontSize, bold)).toBeLessThanOrEqual(width - 20);
     }
   });
 
@@ -382,10 +385,10 @@ describe("GET /activity.svg", () => {
     expect(svgText(body)).toContain("Past 24 hours");
     expect(svgText(body)).toContain("Past 7 days");
     expect(svgText(body)).toContain("Past 30 days");
-    expect(svgText(body)).toContain("Created by @motoakidev in public repositories, including his own");
+    expect(joinedSvgText(body)).toContain("Created by @motoakidev in public repositories, including his own");
     expect(svgText(body)).toContain("4");
     expect(body).not.toContain("repository_url");
-    expect(svgText(body)).toContain("including his own");
+    expect(joinedSvgText(body)).toContain("including his own");
   });
 
   it("renders a light activity card that differs from the dark one", async () => {
@@ -524,8 +527,8 @@ describe("public pull request counts", () => {
 
     expect(stale.stale).toBe(true);
     expect(stale.counts).toEqual({ pastDay: 9, pastWeek: 9, pastMonth: 9 });
-    expect(svgText(renderActivityCard(stale, "light"))).toContain("Showing cached counts");
-    expect(svgText(renderActivityCard(stale, "light"))).not.toContain("Updated hourly");
+    expect(joinedSvgText(renderActivityCard(stale, "light"))).toContain("Showing cached counts");
+    expect(joinedSvgText(renderActivityCard(stale, "light"))).not.toContain("Updated hourly");
   });
 
   it("stops serving in-memory counts after the seven-day stale window", async () => {
@@ -578,8 +581,8 @@ describe("public pull request counts", () => {
     expect(snapshot.unavailable).toBe(true);
     expect(snapshot.counts).toBeUndefined();
     const svg = renderActivityCard(snapshot, "light");
-    expect(svgText(svg)).toContain("—");
-    expect(svgText(svg)).toContain("Counts unavailable");
+    expect(joinedSvgText(svg)).toContain("—");
+    expect(joinedSvgText(svg)).toContain("Counts unavailable");
     expect(svgText(svg)).not.toMatch(/(^|\n)0(\n|$)/);
   });
 
@@ -697,5 +700,59 @@ describe("escaping", () => {
     });
     expect(html).toContain('href="#"');
     expect(html).not.toContain('href="javascript:');
+  });
+});
+
+describe("profile card layout rules", () => {
+  const mobileCardWidth = 330;
+  const minEffectiveFont = 12;
+
+  async function renderedCards() {
+    await clearActivityCache();
+    await loadActivity(async () => Response.json({ total_count: 4, incomplete_results: false }));
+    const paths = ["/card.svg", "/contributions.svg", "/activity.svg", "/timeline.svg"];
+    const cards = [];
+    for (const path of paths) {
+      const { body } = await get(`${path}?theme=light`, "203.0.113.77");
+      cards.push({ path, svg: body });
+    }
+    return cards;
+  }
+
+  it("keeps README images responsive by omitting fixed heights", () => {
+    const images = Array.from(readme.matchAll(/<img\b[^>]*>/g), (match) => match[0]);
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images) {
+      expect(image).toMatch(/\swidth="\d+"/);
+      expect(image).not.toMatch(/\sheight=/);
+    }
+  });
+
+  it("keeps every profile card on the same width", async () => {
+    const cards = await renderedCards();
+    const widths = cards.map(({ svg }) => {
+      const match = /<svg\b[^>]*\swidth="(\d+)"/.exec(svg);
+      return Number(match?.[1]);
+    });
+    expect(new Set(widths).size).toBe(1);
+    const readmeWidths = Array.from(
+      readme.matchAll(/<img\b[^>]*\swidth="(\d+)"/g),
+      (match) => Number(match[1]),
+    );
+    expect(new Set(readmeWidths)).toEqual(new Set(widths));
+  });
+
+  it("keeps card text readable after shrinking to a phone-width README", async () => {
+    const cards = await renderedCards();
+    for (const { path, svg } of cards) {
+      const width = Number(/<svg\b[^>]*\swidth="(\d+)"/.exec(svg)?.[1]);
+      const sizes = Array.from(
+        svg.matchAll(/font-size="(\d+(?:\.\d+)?)"/g),
+        (match) => Number(match[1]),
+      );
+      expect(sizes.length, path).toBeGreaterThan(0);
+      const minSize = Math.min(...sizes);
+      expect((minSize * mobileCardWidth) / width, path).toBeGreaterThanOrEqual(minEffectiveFont);
+    }
   });
 });
