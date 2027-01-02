@@ -41,36 +41,38 @@ function safeHttpUrl(value: string): string {
   return "#";
 }
 
-const cardWidth = 760;
-const cardHeight = 160;
-const contributionsWidth = 760;
-const contributionRowHeight = 52;
-const contributionsHeaderHeight = 72;
-const contributionsFooterPad = 16;
-const activityWidth = 760;
-const activityHeight = 228;
-const activityPad = 24;
-const activityTileGap = 20;
-const activityTileWidth = 224;
-const timelineWidth = 760;
-const timelineHeaderHeight = 64;
+const cardWidth = 400;
+const cardPad = 20;
+const titleSize = 20;
+const bodySize = 16;
+const secondarySize = 15;
+const titleLine = 26;
+const bodyLine = 22;
+const secondaryLine = 20;
+
+const contributionsWidth = cardWidth;
+const contributionsPad = 16;
+const activityWidth = cardWidth;
+const activityPad = 16;
+const timelineWidth = cardWidth;
+const timelineHeaderHeight = 56;
 const timelineFooterPad = 20;
-const timelineLineX = 36;
-const timelineTextX = 64;
-const timelineTextRight = 736;
+const timelineLineX = 28;
+const timelineTextX = 48;
+const timelineTextRight = 380;
 const timelineTextWidth = timelineTextRight - timelineTextX;
-const timelineItemTextX = 76;
+const timelineItemTextX = 56;
 const timelineItemTextWidth = timelineTextRight - timelineItemTextX;
-const timelinePeriodSize = 12;
-const timelineCompanySize = 16;
-const timelineRoleSize = 13;
-const timelineItemPeriodSize = 12;
-const timelineItemTextSize = 13;
-const timelinePeriodLine = 16;
-const timelineCompanyLine = 22;
-const timelineRoleLine = 18;
-const timelineItemPeriodLine = 16;
-const timelineItemTextLine = 18;
+const timelinePeriodSize = secondarySize;
+const timelineCompanySize = 18;
+const timelineRoleSize = bodySize;
+const timelineItemPeriodSize = secondarySize;
+const timelineItemTextSize = bodySize;
+const timelinePeriodLine = secondaryLine;
+const timelineCompanyLine = 24;
+const timelineRoleLine = bodyLine;
+const timelineItemPeriodLine = secondaryLine;
+const timelineItemTextLine = bodyLine;
 const timelineBlockGap = 16;
 const timelineItemGap = 10;
 
@@ -88,75 +90,6 @@ const statusColors = {
     UNKNOWN: { fill: "#f6f8fa", text: "#59636e" },
   },
 } as const;
-
-export function renderCard(profile: Profile, theme: Theme): string {
-  const color = palettes[theme];
-  const initial = Array.from(profile.name)[0] ?? "";
-  return escapedMarkup`<svg xmlns="http://www.w3.org/2000/svg" width="${cardWidth}" height="${cardHeight}" viewBox="0 0 ${cardWidth} ${cardHeight}" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
-  <title id="title">${profile.name} (@${profile.login})</title>
-  <desc id="desc">${profile.location}. ${profile.url}</desc>
-  <defs>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${color.accent}"/>
-      <stop offset="1" stop-color="${color.accentEnd}"/>
-    </linearGradient>
-  </defs>
-  <rect x="0.5" y="0.5" width="${cardWidth - 1}" height="${cardHeight - 1}" rx="12" fill="${color.background}" stroke="${color.border}"/>
-  <circle cx="220" cy="80" r="44" fill="url(#accent)"/>
-  <text x="220" y="80" text-anchor="middle" dominant-baseline="central" font-size="40" font-weight="700" fill="${color.background}">${initial}</text>
-  <text x="288" y="56" font-size="28" font-weight="700" fill="${color.text}">${profile.name}</text>
-  <text x="288" y="82" font-size="16" fill="${color.muted}">@${profile.login}</text>
-  <path transform="translate(288 96)" fill="${color.muted}" d="M7 0a5 5 0 0 0-5 5c0 3.6 5 9 5 9s5-5.4 5-9a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/>
-  <text x="308" y="108" font-size="14" fill="${color.muted}">${profile.location}</text>
-  <text x="288" y="132" font-size="13" fill="${color.accent}">${profile.url}</text>
-</svg>
-`;
-}
-
-export function contributionsCardSize(itemCount: number): { width: number; height: number } {
-  return {
-    width: contributionsWidth,
-    height: contributionsHeaderHeight + itemCount * contributionRowHeight + contributionsFooterPad,
-  };
-}
-
-function statusBadge(
-  status: ContributionStatus,
-  theme: Theme,
-  x: number,
-  y: number,
-): string {
-  const color = statusColors[theme][status];
-  const width = status === "UNKNOWN" ? 78 : status === "MERGED" ? 68 : 60;
-  return escapedMarkup`<rect x="${x}" y="${y}" width="${width}" height="20" rx="10" fill="${color.fill}"/>
-  <text x="${x + width / 2}" y="${y + 14}" text-anchor="middle" font-size="11" font-weight="700" fill="${color.text}">${status}</text>`;
-}
-
-export function renderContributionsCard(items: ContributionCardItem[], theme: Theme): string {
-  const color = palettes[theme];
-  const { width, height } = contributionsCardSize(items.length);
-  const rows = items
-    .map((item, index) => {
-      const y = contributionsHeaderHeight + index * contributionRowHeight;
-      const label = `${item.owner}/${item.repo} #${item.number}`;
-      const rowFill = theme === "light" ? "#f6f8fa" : "#161b22";
-      return `<rect x="24" y="${y}" width="${width - 48}" height="44" rx="8" fill="${rowFill}"/>
-  ${statusBadge(item.status, theme, 36, y + 12)}
-  <text x="128" y="${y + 20}" font-size="13" font-weight="700" fill="${color.text}">${escapeXml(label)}</text>
-  <text x="128" y="${y + 36}" font-size="12" fill="${color.muted}">${escapeXml(item.summary)}</text>`;
-    })
-    .join("\n  ");
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
-  <title id="title">Upstream contributions</title>
-  <desc id="desc">Selected pull requests to other projects, with status from GitHub.</desc>
-  <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="12" fill="${color.background}" stroke="${color.border}"/>
-  <text x="24" y="36" font-size="18" font-weight="700" fill="${color.text}">Upstream contributions</text>
-  <text x="24" y="58" font-size="12" fill="${color.muted}">Selected pull requests. Status comes from GitHub.</text>
-  ${rows}
-</svg>
-`;
-}
 
 function escapeXml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -192,15 +125,35 @@ export function wrapSvgText(
   let current = "";
 
   const pushBrokenWord = (word: string): string => {
+    const parts = word.split(/(?<=[/-])/).filter((part) => part.length > 0);
     let chunk = "";
-    for (const char of word) {
-      const next = chunk + char;
-      if (chunk.length > 0 && measureSvgText(next, fontSize, bold) > maxWidth) {
+    const flushChunk = () => {
+      if (chunk.length > 0) {
         lines.push(chunk);
-        chunk = char;
-      } else {
-        chunk = next;
+        chunk = "";
       }
+    };
+    for (const part of parts) {
+      const next = chunk + part;
+      if (chunk.length > 0 && measureSvgText(next, fontSize, bold) > maxWidth) {
+        flushChunk();
+      }
+      if (measureSvgText(part, fontSize, bold) <= maxWidth) {
+        chunk += part;
+        continue;
+      }
+      flushChunk();
+      let piece = "";
+      for (const char of part) {
+        const candidate = piece + char;
+        if (piece.length > 0 && measureSvgText(candidate, fontSize, bold) > maxWidth) {
+          lines.push(piece);
+          piece = char;
+        } else {
+          piece = candidate;
+        }
+      }
+      chunk = piece;
     }
     return chunk;
   };
@@ -217,6 +170,157 @@ export function wrapSvgText(
   }
   if (current.length > 0) lines.push(current);
   return lines;
+}
+
+function renderWrappedText(
+  lines: string[],
+  x: number,
+  y: number,
+  lineHeight: number,
+  fontSize: number,
+  fill: string,
+  weight?: string,
+): { markup: string; nextY: number } {
+  const markup = lines
+    .map((line, index) => {
+      const weightAttr = weight ? ` font-weight="${weight}"` : "";
+      return `<text x="${x}" y="${y + index * lineHeight}" font-size="${fontSize}"${weightAttr} fill="${fill}">${escapeXml(line)}</text>`;
+    })
+    .join("\n  ");
+  return { markup, nextY: y + lines.length * lineHeight };
+}
+
+export function renderCard(profile: Profile, theme: Theme): string {
+  const color = palettes[theme];
+  const initial = Array.from(profile.name)[0] ?? "";
+  const textX = 112;
+  const urlLines = wrapSvgText(profile.url, cardWidth - textX - cardPad, secondarySize);
+  const cardHeight = Math.max(168, 140 + urlLines.length * secondaryLine);
+  const url = renderWrappedText(urlLines, textX, 132, secondaryLine, secondarySize, color.accent);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${cardWidth}" height="${cardHeight}" viewBox="0 0 ${cardWidth} ${cardHeight}" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">${escapeXml(profile.name)} (@${escapeXml(profile.login)})</title>
+  <desc id="desc">${escapeXml(profile.location)}. ${escapeXml(profile.url)}</desc>
+  <defs>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${color.accent}"/>
+      <stop offset="1" stop-color="${color.accentEnd}"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="${cardWidth - 1}" height="${cardHeight - 1}" rx="12" fill="${color.background}" stroke="${color.border}"/>
+  <circle cx="64" cy="${cardHeight / 2}" r="40" fill="url(#accent)"/>
+  <text x="64" y="${cardHeight / 2}" text-anchor="middle" dominant-baseline="central" font-size="36" font-weight="700" fill="${color.background}">${escapeXml(initial)}</text>
+  <text x="${textX}" y="56" font-size="24" font-weight="700" fill="${color.text}">${escapeXml(profile.name)}</text>
+  <text x="${textX}" y="82" font-size="${bodySize}" fill="${color.muted}">@${escapeXml(profile.login)}</text>
+  <path transform="translate(${textX} 96)" fill="${color.muted}" d="M7 0a5 5 0 0 0-5 5c0 3.6 5 9 5 9s5-5.4 5-9a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/>
+  <text x="${textX + 20}" y="108" font-size="${secondarySize}" fill="${color.muted}">${escapeXml(profile.location)}</text>
+  ${url.markup}
+</svg>
+`;
+}
+
+function statusBadgeWidth(status: ContributionStatus): number {
+  switch (status) {
+    case "UNKNOWN":
+      return 92;
+    case "MERGED":
+      return 80;
+    case "OPEN":
+    case "CLOSED":
+      return 72;
+    default: {
+      const exhaustive: never = status;
+      return exhaustive;
+    }
+  }
+}
+
+interface ContributionRowLayout {
+  item: ContributionCardItem;
+  labelLines: string[];
+  summaryLines: string[];
+  height: number;
+}
+
+function layoutContributionRows(items: ContributionCardItem[]): ContributionRowLayout[] {
+  return items.map((item) => {
+    const badgeWidth = statusBadgeWidth(item.status);
+    const textWidth = contributionsWidth - contributionsPad * 2 - 24 - badgeWidth - 12;
+    const label = `${item.owner}/${item.repo} #${item.number}`;
+    const labelLines = wrapSvgText(label, textWidth, bodySize, true);
+    const summaryLines = wrapSvgText(item.summary, textWidth, secondarySize);
+    const height = 16 + labelLines.length * bodyLine + 4 + summaryLines.length * secondaryLine + 12;
+    return { item, labelLines, summaryLines, height };
+  });
+}
+
+export function contributionsCardSize(items: ContributionCardItem[]): { width: number; height: number } {
+  const subtitle = wrapSvgText(
+    "Selected pull requests. Status comes from GitHub.",
+    contributionsWidth - contributionsPad * 2,
+    secondarySize,
+  );
+  const headerHeight = 28 + titleLine + subtitle.length * secondaryLine + 8;
+  const rows = layoutContributionRows(items);
+  const body = rows.reduce((sum, row) => sum + row.height + 8, 0);
+  return {
+    width: contributionsWidth,
+    height: headerHeight + body + 8,
+  };
+}
+
+function statusBadge(
+  status: ContributionStatus,
+  theme: Theme,
+  x: number,
+  y: number,
+): string {
+  const color = statusColors[theme][status];
+  const width = statusBadgeWidth(status);
+  return escapedMarkup`<rect x="${x}" y="${y}" width="${width}" height="24" rx="12" fill="${color.fill}"/>
+  <text x="${x + width / 2}" y="${y + 17}" text-anchor="middle" font-size="15" font-weight="700" fill="${color.text}">${status}</text>`;
+}
+
+export function renderContributionsCard(items: ContributionCardItem[], theme: Theme): string {
+  const color = palettes[theme];
+  const { width, height } = contributionsCardSize(items);
+  const subtitle = wrapSvgText(
+    "Selected pull requests. Status comes from GitHub.",
+    width - contributionsPad * 2,
+    secondarySize,
+  );
+  const subtitleBlock = renderWrappedText(
+    subtitle,
+    contributionsPad,
+    58,
+    secondaryLine,
+    secondarySize,
+    color.muted,
+  );
+  const rows = layoutContributionRows(items);
+  let y = 58 + subtitle.length * secondaryLine + 8;
+  const rowFill = theme === "light" ? "#f6f8fa" : "#161b22";
+  const rowMarkup = rows
+    .map((row) => {
+      const badgeWidth = statusBadgeWidth(row.item.status);
+      const textX = contributionsPad + 12 + badgeWidth + 12;
+      const block = `<rect x="${contributionsPad}" y="${y}" width="${width - contributionsPad * 2}" height="${row.height}" rx="8" fill="${rowFill}"/>
+  ${statusBadge(row.item.status, theme, contributionsPad + 12, y + 12)}
+  ${renderWrappedText(row.labelLines, textX, y + 28, bodyLine, bodySize, color.text, "700").markup}
+  ${renderWrappedText(row.summaryLines, textX, y + 28 + row.labelLines.length * bodyLine + 4, secondaryLine, secondarySize, color.muted).markup}`;
+      y += row.height + 8;
+      return block;
+    })
+    .join("\n  ");
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">Upstream contributions</title>
+  <desc id="desc">Selected pull requests to other projects, with status from GitHub.</desc>
+  <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="12" fill="${color.background}" stroke="${color.border}"/>
+  <text x="${contributionsPad}" y="36" font-size="${titleSize}" font-weight="700" fill="${color.text}">Upstream contributions</text>
+  ${subtitleBlock.markup}
+  ${rowMarkup}
+</svg>
+`;
 }
 
 interface TimelineItemLayout {
@@ -270,24 +374,6 @@ export function timelineCardSize(): { width: number; height: number } {
   };
 }
 
-function renderWrappedText(
-  lines: string[],
-  x: number,
-  y: number,
-  lineHeight: number,
-  fontSize: number,
-  fill: string,
-  weight?: string,
-): { markup: string; nextY: number } {
-  const markup = lines
-    .map((line, index) => {
-      const weightAttr = weight ? ` font-weight="${weight}"` : "";
-      return `<text x="${x}" y="${y + index * lineHeight}" font-size="${fontSize}"${weightAttr} fill="${fill}">${escapeXml(line)}</text>`;
-    })
-    .join("\n  ");
-  return { markup, nextY: y + lines.length * lineHeight };
-}
-
 export function renderTimelineCard(theme: Theme): string {
   const color = palettes[theme];
   const { width, height } = timelineCardSize();
@@ -302,7 +388,7 @@ export function renderTimelineCard(theme: Theme): string {
   for (const [index, block] of blocks.entries()) {
     const blockY = y;
     tiles.push(
-      `<rect x="52" y="${blockY}" width="${width - 76}" height="${block.height}" rx="8" fill="${tileFill}"/>`,
+      `<rect x="40" y="${blockY}" width="${width - 56}" height="${block.height}" rx="8" fill="${tileFill}"/>`,
     );
     const dotY = blockY + 22;
     lineBottom = dotY;
@@ -383,7 +469,7 @@ export function renderTimelineCard(theme: Theme): string {
   <title id="title">${escapeXml(timelineTitle)}</title>
   <desc id="desc">Career timeline.</desc>
   <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="12" fill="${color.background}" stroke="${color.border}"/>
-  <text x="24" y="36" font-size="18" font-weight="700" fill="${color.text}">${escapeXml(timelineTitle)}</text>
+  <text x="20" y="36" font-size="${titleSize}" font-weight="700" fill="${color.text}">${escapeXml(timelineTitle)}</text>
   ${tiles.join("\n  ")}
   ${timelineLine}
   ${marks.join("\n  ")}
@@ -395,31 +481,12 @@ function formatCount(value: number | undefined): string {
   return value === undefined ? "—" : String(value);
 }
 
-export function activityCardSize(): { width: number; height: number } {
-  return { width: activityWidth, height: activityHeight };
-}
-
-export function renderActivityCard(snapshot: ActivitySnapshot, theme: Theme): string {
-  const color = palettes[theme];
-  const { width, height } = activityCardSize();
-  const tileFill = theme === "light" ? "#f6f8fa" : "#161b22";
-  const columns = [
-    { label: "Past 24 hours", value: snapshot.counts?.pastDay },
-    { label: "Past 7 days", value: snapshot.counts?.pastWeek },
-    { label: "Past 30 days", value: snapshot.counts?.pastMonth },
-  ];
-  const tiles = columns
-    .map((column, index) => {
-      const x = activityPad + index * (activityTileWidth + activityTileGap);
-      return `<rect x="${x}" y="84" width="${activityTileWidth}" height="72" rx="8" fill="${tileFill}"/>
-  <text x="${x + 16}" y="116" font-size="28" font-weight="700" fill="${color.text}">${escapeXml(formatCount(column.value))}</text>
-  <text x="${x + 16}" y="140" font-size="13" fill="${color.muted}">${escapeXml(column.label)}</text>`;
-    })
-    .join("\n  ");
+function activityCopy(snapshot: ActivitySnapshot): { subtitle: string; footer: string; footer2: string } {
   const asOf =
     snapshot.fetchedAt === undefined
       ? undefined
       : new Date(snapshot.fetchedAt).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const subtitle = "Created by @motoakidev in public repositories, including his own. Rolling windows in UTC.";
   const footer = snapshot.unavailable
     ? "Counts unavailable. The card does not show zero when GitHub cannot be reached."
     : snapshot.stale
@@ -430,16 +497,90 @@ export function renderActivityCard(snapshot: ActivitySnapshot, theme: Theme): st
     : snapshot.stale
       ? "Created pull requests in public repositories, including his own. Bot authors excluded."
       : `Bot-authored pull requests are excluded. Updated hourly. As of ${asOf ?? "unknown"}.`;
+  return { subtitle, footer, footer2 };
+}
+
+export function activityCardSize(snapshot: ActivitySnapshot): { width: number; height: number } {
+  const copy = activityCopy(snapshot);
+  const textWidth = activityWidth - activityPad * 2;
+  const subtitle = wrapSvgText(copy.subtitle, textWidth, secondarySize);
+  const footer = wrapSvgText(copy.footer, textWidth, secondarySize);
+  const footer2 = wrapSvgText(copy.footer2, textWidth, secondarySize);
+  const tilesHeight = 3 * 64 + 2 * 10;
+  return {
+    width: activityWidth,
+    height:
+      28 +
+      titleLine +
+      subtitle.length * secondaryLine +
+      12 +
+      tilesHeight +
+      16 +
+      footer.length * secondaryLine +
+      footer2.length * secondaryLine +
+      16,
+  };
+}
+
+export function renderActivityCard(snapshot: ActivitySnapshot, theme: Theme): string {
+  const color = palettes[theme];
+  const { width, height } = activityCardSize(snapshot);
+  const tileFill = theme === "light" ? "#f6f8fa" : "#161b22";
+  const copy = activityCopy(snapshot);
+  const textWidth = width - activityPad * 2;
+  const subtitle = wrapSvgText(copy.subtitle, textWidth, secondarySize);
+  const footer = wrapSvgText(copy.footer, textWidth, secondarySize);
+  const footer2 = wrapSvgText(copy.footer2, textWidth, secondarySize);
+  const subtitleBlock = renderWrappedText(
+    subtitle,
+    activityPad,
+    58,
+    secondaryLine,
+    secondarySize,
+    color.muted,
+  );
+  const columns = [
+    { label: "Past 24 hours", value: snapshot.counts?.pastDay },
+    { label: "Past 7 days", value: snapshot.counts?.pastWeek },
+    { label: "Past 30 days", value: snapshot.counts?.pastMonth },
+  ];
+  let tileY = 58 + subtitle.length * secondaryLine + 12;
+  const tiles = columns
+    .map((column) => {
+      const markup = `<rect x="${activityPad}" y="${tileY}" width="${width - activityPad * 2}" height="64" rx="8" fill="${tileFill}"/>
+  <text x="${activityPad + 16}" y="${tileY + 40}" font-size="28" font-weight="700" fill="${color.text}">${escapeXml(formatCount(column.value))}</text>
+  <text x="${activityPad + 88}" y="${tileY + 40}" font-size="${bodySize}" fill="${color.muted}">${escapeXml(column.label)}</text>`;
+      tileY += 74;
+      return markup;
+    })
+    .join("\n  ");
+  const footerY = tileY + 8;
+  const footerBlock = renderWrappedText(
+    footer,
+    activityPad,
+    footerY,
+    secondaryLine,
+    secondarySize,
+    color.muted,
+  );
+  const footer2Block = renderWrappedText(
+    footer2,
+    activityPad,
+    footerBlock.nextY,
+    secondaryLine,
+    secondarySize,
+    color.muted,
+  );
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title id="title">Public pull requests</title>
   <desc id="desc">Pull requests created by motoakidev in public repositories, including his own, over the past 24 hours, 7 days, and 30 days.</desc>
   <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="12" fill="${color.background}" stroke="${color.border}"/>
-  <text x="24" y="36" font-size="18" font-weight="700" fill="${color.text}">Public pull requests</text>
-  <text x="24" y="58" font-size="12" fill="${color.muted}">Created by @motoakidev in public repositories, including his own. Rolling windows in UTC.</text>
+  <text x="${activityPad}" y="36" font-size="${titleSize}" font-weight="700" fill="${color.text}">Public pull requests</text>
+  ${subtitleBlock.markup}
   ${tiles}
-  <text x="24" y="184" font-size="12" fill="${color.muted}">${escapeXml(footer)}</text>
-  <text x="24" y="204" font-size="12" fill="${color.muted}">${escapeXml(footer2)}</text>
+  ${footerBlock.markup}
+  ${footer2Block.markup}
 </svg>
 `;
 }
@@ -466,7 +607,7 @@ img { max-width: 100%; height: auto; }
 <p>@${profile.login} · ${profile.location}</p>
 <picture>
 <source srcset="/card.svg?theme=light" media="(prefers-color-scheme: light)">
-<img src="/card.svg?theme=dark" width="${cardWidth}" height="${cardHeight}" alt="Profile card for ${title}">
+<img src="/card.svg?theme=dark" width="${cardWidth}" height="168" alt="Profile card for ${title}">
 </picture>
 <p><a href="${safeHttpUrl(profile.url)}">${profile.url}</a></p>
 </main>
