@@ -70,4 +70,4 @@ The Git connection needs these commands:
 - Deploy command: `npx cf deploy --prebuilt`
 - Preview command: `npx cf previews deploy`
 
-Deploy this Worker before the profile README starts pointing at `/timeline.svg`. Until that route is live, the new image URL returns 404.
+Deploy this Worker before the profile README starts pointing at a new card route or a new card size. Until that Worker is live, the README image URL can 404 or stretch to the wrong width.
