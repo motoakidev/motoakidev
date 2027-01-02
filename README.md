@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/card.svg?theme=dark">
     <source media="(prefers-color-scheme: light)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/card.svg?theme=light">
-    <img alt="Motoaki (@motoakidev), Japan" src="https://motoakidev-profile.ms-voyage.workers.dev/card.svg?theme=dark" width="760" height="160">
+    <img alt="Motoaki (@motoakidev), Japan" src="https://motoakidev-profile.ms-voyage.workers.dev/card.svg?theme=dark" width="760">
   </picture>
 </p>
 
@@ -14,7 +14,7 @@ As part of that, I focus on instructions for agents, skills, static analysis, an
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/contributions.svg?theme=dark">
     <source media="(prefers-color-scheme: light)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/contributions.svg?theme=light">
-    <img alt="Selected upstream pull requests and their GitHub status" src="https://motoakidev-profile.ms-voyage.workers.dev/contributions.svg?theme=dark" width="760" height="296">
+    <img alt="Selected upstream pull requests and their GitHub status" src="https://motoakidev-profile.ms-voyage.workers.dev/contributions.svg?theme=dark" width="760">
   </picture>
 </p>
 
@@ -22,7 +22,7 @@ As part of that, I focus on instructions for agents, skills, static analysis, an
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/activity.svg?theme=dark">
     <source media="(prefers-color-scheme: light)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/activity.svg?theme=light">
-    <img alt="Pull requests created by motoakidev in public repositories, including his own, over the past 24 hours, 7 days, and 30 days" src="https://motoakidev-profile.ms-voyage.workers.dev/activity.svg?theme=dark" width="760" height="228">
+    <img alt="Pull requests created by motoakidev in public repositories, including his own, over the past 24 hours, 7 days, and 30 days" src="https://motoakidev-profile.ms-voyage.workers.dev/activity.svg?theme=dark" width="760">
   </picture>
 </p>
 
@@ -30,7 +30,7 @@ As part of that, I focus on instructions for agents, skills, static analysis, an
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/timeline.svg?theme=dark">
     <source media="(prefers-color-scheme: light)" srcset="https://motoakidev-profile.ms-voyage.workers.dev/timeline.svg?theme=light">
-    <img alt="Career timeline: VirtualWall, Lestas, and NSC" src="https://motoakidev-profile.ms-voyage.workers.dev/timeline.svg?theme=dark" width="760" height="554">
+    <img alt="Career timeline: VirtualWall, Lestas, and NSC" src="https://motoakidev-profile.ms-voyage.workers.dev/timeline.svg?theme=dark" width="760">
   </picture>
 </p>
 
