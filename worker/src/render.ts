@@ -41,7 +41,7 @@ function safeHttpUrl(value: string): string {
   return "#";
 }
 
-const cardWidth = 480;
+const cardWidth = 760;
 const cardHeight = 160;
 const contributionsWidth = 760;
 const contributionRowHeight = 52;
@@ -49,6 +49,9 @@ const contributionsHeaderHeight = 72;
 const contributionsFooterPad = 16;
 const activityWidth = 760;
 const activityHeight = 228;
+const activityPad = 24;
+const activityTileGap = 20;
+const activityTileWidth = 224;
 const timelineWidth = 760;
 const timelineHeaderHeight = 64;
 const timelineFooterPad = 20;
@@ -99,13 +102,13 @@ export function renderCard(profile: Profile, theme: Theme): string {
     </linearGradient>
   </defs>
   <rect x="0.5" y="0.5" width="${cardWidth - 1}" height="${cardHeight - 1}" rx="12" fill="${color.background}" stroke="${color.border}"/>
-  <circle cx="80" cy="80" r="44" fill="url(#accent)"/>
-  <text x="80" y="80" text-anchor="middle" dominant-baseline="central" font-size="40" font-weight="700" fill="${color.background}">${initial}</text>
-  <text x="148" y="56" font-size="28" font-weight="700" fill="${color.text}">${profile.name}</text>
-  <text x="148" y="82" font-size="16" fill="${color.muted}">@${profile.login}</text>
-  <path transform="translate(148 96)" fill="${color.muted}" d="M7 0a5 5 0 0 0-5 5c0 3.6 5 9 5 9s5-5.4 5-9a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/>
-  <text x="168" y="108" font-size="14" fill="${color.muted}">${profile.location}</text>
-  <text x="148" y="132" font-size="13" fill="${color.accent}">${profile.url}</text>
+  <circle cx="220" cy="80" r="44" fill="url(#accent)"/>
+  <text x="220" y="80" text-anchor="middle" dominant-baseline="central" font-size="40" font-weight="700" fill="${color.background}">${initial}</text>
+  <text x="288" y="56" font-size="28" font-weight="700" fill="${color.text}">${profile.name}</text>
+  <text x="288" y="82" font-size="16" fill="${color.muted}">@${profile.login}</text>
+  <path transform="translate(288 96)" fill="${color.muted}" d="M7 0a5 5 0 0 0-5 5c0 3.6 5 9 5 9s5-5.4 5-9a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/>
+  <text x="308" y="108" font-size="14" fill="${color.muted}">${profile.location}</text>
+  <text x="288" y="132" font-size="13" fill="${color.accent}">${profile.url}</text>
 </svg>
 `;
 }
@@ -407,8 +410,8 @@ export function renderActivityCard(snapshot: ActivitySnapshot, theme: Theme): st
   ];
   const tiles = columns
     .map((column, index) => {
-      const x = 24 + index * 240;
-      return `<rect x="${x}" y="84" width="224" height="72" rx="8" fill="${tileFill}"/>
+      const x = activityPad + index * (activityTileWidth + activityTileGap);
+      return `<rect x="${x}" y="84" width="${activityTileWidth}" height="72" rx="8" fill="${tileFill}"/>
   <text x="${x + 16}" y="116" font-size="28" font-weight="700" fill="${color.text}">${escapeXml(formatCount(column.value))}</text>
   <text x="${x + 16}" y="140" font-size="13" fill="${color.muted}">${escapeXml(column.label)}</text>`;
     })
