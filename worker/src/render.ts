@@ -1,6 +1,7 @@
 import type { ActivitySnapshot } from "./activity";
 import type { ContributionCardItem, ContributionStatus } from "./contributions";
 import type { Profile } from "./profile";
+import { timelineEntries, timelineTitle, type TimelineEntry } from "./timeline";
 
 const palettes = {
   dark: {
@@ -48,6 +49,27 @@ const contributionsHeaderHeight = 72;
 const contributionsFooterPad = 16;
 const activityWidth = 760;
 const activityHeight = 228;
+const timelineWidth = 760;
+const timelineHeaderHeight = 64;
+const timelineFooterPad = 20;
+const timelineLineX = 36;
+const timelineTextX = 64;
+const timelineTextRight = 736;
+const timelineTextWidth = timelineTextRight - timelineTextX;
+const timelineItemTextX = 76;
+const timelineItemTextWidth = timelineTextRight - timelineItemTextX;
+const timelinePeriodSize = 12;
+const timelineCompanySize = 16;
+const timelineRoleSize = 13;
+const timelineItemPeriodSize = 12;
+const timelineItemTextSize = 13;
+const timelinePeriodLine = 16;
+const timelineCompanyLine = 22;
+const timelineRoleLine = 18;
+const timelineItemPeriodLine = 16;
+const timelineItemTextLine = 18;
+const timelineBlockGap = 16;
+const timelineItemGap = 10;
 
 const statusColors = {
   dark: {
@@ -135,6 +157,235 @@ export function renderContributionsCard(items: ContributionCardItem[], theme: Th
 
 function escapeXml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+}
+
+function glyphWidth(char: string, fontSize: number, bold: boolean): number {
+  const scale = bold ? 1.08 : 1;
+  if (char === " ") return fontSize * 0.34 * scale;
+  if ("ilI.,:;!'|".includes(char)) return fontSize * 0.36 * scale;
+  if ("mwMW@".includes(char)) return fontSize * 0.92 * scale;
+  if (char >= "A" && char <= "Z") return fontSize * 0.74 * scale;
+  if (char >= "0" && char <= "9") return fontSize * 0.64 * scale;
+  if (char === "–" || char === "—" || char === "-") return fontSize * 0.58 * scale;
+  return fontSize * 0.58 * scale;
+}
+
+export function measureSvgText(text: string, fontSize: number, bold = false): number {
+  let width = 0;
+  for (const char of text) width += glyphWidth(char, fontSize, bold);
+  return width;
+}
+
+export function wrapSvgText(
+  text: string,
+  maxWidth: number,
+  fontSize: number,
+  bold = false,
+): string[] {
+  const words = text.split(/\s+/).filter((word) => word.length > 0);
+  if (words.length === 0) return [""];
+
+  const lines: string[] = [];
+  let current = "";
+
+  const pushBrokenWord = (word: string): string => {
+    let chunk = "";
+    for (const char of word) {
+      const next = chunk + char;
+      if (chunk.length > 0 && measureSvgText(next, fontSize, bold) > maxWidth) {
+        lines.push(chunk);
+        chunk = char;
+      } else {
+        chunk = next;
+      }
+    }
+    return chunk;
+  };
+
+  for (const word of words) {
+    const candidate = current.length === 0 ? word : `${current} ${word}`;
+    if (measureSvgText(candidate, fontSize, bold) <= maxWidth) {
+      current = candidate;
+      continue;
+    }
+    if (current.length > 0) lines.push(current);
+    current =
+      measureSvgText(word, fontSize, bold) <= maxWidth ? word : pushBrokenWord(word);
+  }
+  if (current.length > 0) lines.push(current);
+  return lines;
+}
+
+interface TimelineItemLayout {
+  period?: string;
+  lines: string[];
+}
+
+interface TimelineBlockLayout {
+  entry: TimelineEntry;
+  periodLines: string[];
+  companyLines: string[];
+  roleLines: string[];
+  items: TimelineItemLayout[];
+  height: number;
+}
+
+function layoutTimelineBlock(entry: TimelineEntry): TimelineBlockLayout {
+  const periodLines = wrapSvgText(entry.period, timelineTextWidth, timelinePeriodSize);
+  const companyLines = wrapSvgText(entry.company, timelineTextWidth, timelineCompanySize, true);
+  const roleLines = wrapSvgText(entry.role, timelineTextWidth, timelineRoleSize);
+  const items = entry.items.map((item) => ({
+    period: item.period,
+    lines: wrapSvgText(item.text, timelineItemTextWidth, timelineItemTextSize),
+  }));
+
+  let height = 16;
+  height += periodLines.length * timelinePeriodLine;
+  height += companyLines.length * timelineCompanyLine;
+  height += roleLines.length * timelineRoleLine;
+  if (items.length > 0) height += 8;
+  for (const [index, item] of items.entries()) {
+    if (item.period) height += timelineItemPeriodLine;
+    height += item.lines.length * timelineItemTextLine;
+    if (index < items.length - 1) height += timelineItemGap;
+  }
+  height += 16;
+  return { entry, periodLines, companyLines, roleLines, items, height };
+}
+
+function timelineBlocks(): TimelineBlockLayout[] {
+  return timelineEntries.map(layoutTimelineBlock);
+}
+
+export function timelineCardSize(): { width: number; height: number } {
+  const blocks = timelineBlocks();
+  const body = blocks.reduce((sum, block) => sum + block.height, 0);
+  const gaps = Math.max(0, blocks.length - 1) * timelineBlockGap;
+  return {
+    width: timelineWidth,
+    height: timelineHeaderHeight + body + gaps + timelineFooterPad,
+  };
+}
+
+function renderWrappedText(
+  lines: string[],
+  x: number,
+  y: number,
+  lineHeight: number,
+  fontSize: number,
+  fill: string,
+  weight?: string,
+): { markup: string; nextY: number } {
+  const markup = lines
+    .map((line, index) => {
+      const weightAttr = weight ? ` font-weight="${weight}"` : "";
+      return `<text x="${x}" y="${y + index * lineHeight}" font-size="${fontSize}"${weightAttr} fill="${fill}">${escapeXml(line)}</text>`;
+    })
+    .join("\n  ");
+  return { markup, nextY: y + lines.length * lineHeight };
+}
+
+export function renderTimelineCard(theme: Theme): string {
+  const color = palettes[theme];
+  const { width, height } = timelineCardSize();
+  const blocks = timelineBlocks();
+  const tileFill = theme === "light" ? "#f6f8fa" : "#161b22";
+  const tiles: string[] = [];
+  const marks: string[] = [];
+  let y = timelineHeaderHeight;
+  const lineTop = y + 18;
+  let lineBottom = lineTop;
+
+  for (const [index, block] of blocks.entries()) {
+    const blockY = y;
+    tiles.push(
+      `<rect x="52" y="${blockY}" width="${width - 76}" height="${block.height}" rx="8" fill="${tileFill}"/>`,
+    );
+    const dotY = blockY + 22;
+    lineBottom = dotY;
+    marks.push(`<circle cx="${timelineLineX}" cy="${dotY}" r="5" fill="${color.accent}"/>`);
+
+    let textY = blockY + 22;
+    const period = renderWrappedText(
+      block.periodLines,
+      timelineTextX,
+      textY,
+      timelinePeriodLine,
+      timelinePeriodSize,
+      color.muted,
+    );
+    marks.push(period.markup);
+    textY = period.nextY + 4;
+
+    const company = renderWrappedText(
+      block.companyLines,
+      timelineTextX,
+      textY,
+      timelineCompanyLine,
+      timelineCompanySize,
+      color.text,
+      "700",
+    );
+    marks.push(company.markup);
+    textY = company.nextY + 2;
+
+    const role = renderWrappedText(
+      block.roleLines,
+      timelineTextX,
+      textY,
+      timelineRoleLine,
+      timelineRoleSize,
+      color.accent,
+    );
+    marks.push(role.markup);
+    textY = role.nextY;
+
+    if (block.items.length > 0) textY += 8;
+    for (const [itemIndex, item] of block.items.entries()) {
+      if (item.period) {
+        const itemPeriod = renderWrappedText(
+          wrapSvgText(item.period, timelineItemTextWidth, timelineItemPeriodSize),
+          timelineItemTextX,
+          textY,
+          timelineItemPeriodLine,
+          timelineItemPeriodSize,
+          color.muted,
+        );
+        marks.push(itemPeriod.markup);
+        textY = itemPeriod.nextY;
+      }
+      const itemText = renderWrappedText(
+        item.lines,
+        timelineItemTextX,
+        textY,
+        timelineItemTextLine,
+        timelineItemTextSize,
+        color.text,
+      );
+      marks.push(itemText.markup);
+      textY = itemText.nextY;
+      if (itemIndex < block.items.length - 1) textY += timelineItemGap;
+    }
+
+    y += block.height;
+    if (index < blocks.length - 1) y += timelineBlockGap;
+  }
+
+  const timelineLine =
+    blocks.length === 0
+      ? ""
+      : `<line x1="${timelineLineX}" y1="${lineTop}" x2="${timelineLineX}" y2="${lineBottom}" stroke="${color.border}" stroke-width="2"/>`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">${escapeXml(timelineTitle)}</title>
+  <desc id="desc">Career timeline.</desc>
+  <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="12" fill="${color.background}" stroke="${color.border}"/>
+  <text x="24" y="36" font-size="18" font-weight="700" fill="${color.text}">${escapeXml(timelineTitle)}</text>
+  ${tiles.join("\n  ")}
+  ${timelineLine}
+  ${marks.join("\n  ")}
+</svg>
+`;
 }
 
 function formatCount(value: number | undefined): string {
